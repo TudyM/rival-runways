@@ -17,11 +17,11 @@ import {hud,drawHud} from './hud.js';
 import {opt,keys,btn,read,turnAim,initInput,ACTIONS} from './input.js';
 import {net,connect,netStep,dropNet,initNet,joinCode} from './net.js';
 
-const quality=clamp(+store.get('rr-quality',coarse?'0':'2')|0,0,2);
+const quality=clamp(+store.get('rr-quality',coarse?'0':'2')|0,0,3);
 /* ───────── menu that works before the world has loaded ───────── */
 const fill=(id,list,v,f)=>{const s=$(id);s.innerHTML=list.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');s.value=v;s.onchange=()=>f(s.value)};
 const reload=(k,v)=>{store.set(k,v);if(net.peer)dropNet();location.reload()};
-fill('sTime',TIMES,timeKey,v=>reload('rr-time',v));fill('sQual',[['0','Low'],['1','Medium'],['2','High']],String(quality),v=>reload('rr-quality',v));
+fill('sTime',TIMES,timeKey,v=>reload('rr-time',v));fill('sQual',[['0','Low'],['1','Medium'],['2','High'],['3','Ultra']],String(quality),v=>reload('rr-quality',v));
 let botLevel=BOTS[store.get('rr-bot')]?store.get('rr-bot'):'normal';fill('sBot',[['easy','Easy bot'],['normal','Normal bot'],['ace','Ace bot']],botLevel,v=>{botLevel=v;store.set('rr-bot',v)});
 const T_=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
 function showKeys(){
@@ -134,7 +134,7 @@ function camera(w,dt){
   const far=16.5+p.V*.022;eye.copy(p.pos).addScaledVector(dir,-far).addScaledVector(w.u,track?5:3.7);if(!calm&&p.shake>.05)eye.add(jit(p.shake*.13));eye.y=Math.max(eye.y,floorAt(eye.x,eye.z)+1.3);
   c.position.copy(eye);c.up.copy(w.u);c.lookAt(a.copy(eye).addScaledVector(dir,100))}
 
-let W=1,H=1,scale=1;const pr=()=>Math.min(devicePixelRatio||1,[1,1.5,2][quality])*scale;
+let W=1,H=1,scale=1;const pr=()=>Math.min(devicePixelRatio||1,[1,1.5,2,2][quality])*scale;
 function rects(){if(views.length<2)return[[0,0,W,H]];if(W/H>1.15){const k=W/2;return[[0,0,k,H],[k,0,W-k,H]]}const k=H/2;return[[0,0,W,k],[0,k,W,H-k]]}
 function resize(){W=innerWidth||1;H=innerHeight||1;if(!renderer)return;renderer.setPixelRatio(pr());renderer.setSize(W,H,false);composer.setPixelRatio(pr());composer.setSize(W,H);hud.resize(W,H,Math.min(devicePixelRatio||1,2))}
 addEventListener('resize',resize);
@@ -172,7 +172,7 @@ async function boot(){
   try{renderer=makeRenderer($('gl'),quality)}catch(e){fail('This browser has no 3D graphics (WebGL). Turn on hardware acceleration in its settings, or try another browser.');throw e}
   let tex;try{[tex]=await Promise.all([loadAssets(f=>{$('loadBar').style.width=f*100+'%'}),Promise.race([Promise.all(['900 40px "Saira Stencil One"','600 20px "Saira Semi Condensed"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})])}catch(e){fail('The game files could not load. Check your connection and reload the page.');throw e}
   $('loadT').textContent='Building the islands…';await new Promise(r=>setTimeout(r,30));
-  const s=new T.Scene();sun=makeSky(renderer,s);sun.castShadow=true;sun.shadow.mapSize.setScalar([1024,2048,2048][quality]);sun.shadow.bias=-.0003;sun.shadow.normalBias=.045;Object.assign(sun.shadow.camera,{near:5,far:1200});sun.layers.enableAll();
+  const s=new T.Scene();sun=makeSky(renderer,s);sun.castShadow=true;sun.shadow.mapSize.setScalar([1024,2048,2048,4096][quality]);sun.shadow.bias=-.0003;sun.shadow.normalBias=.045;Object.assign(sun.shadow.camera,{near:5,far:1200});sun.layers.enableAll();
   land=buildTerrain(s,tex,quality,renderer);sea=buildSea(s,tex,land.tD);clouds=buildClouds(s,tex,quality);models=[makeModel(0),makeModel(1)];makeBase(s,tex,0,models[0]);makeBase(s,tex,1,models[1]);
   models.forEach((m,i)=>{m.g.traverse(o=>o.layers.set(1+i));s.add(m.g);m.g.visible=false});fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);hud.init(tex);scene=s;
   composer=makeComposer(renderer,quality,drawViews);toMenu();render(.016);$('load').hidden=true;$('modes').hidden=false;requestAnimationFrame(t=>{prev=t;requestAnimationFrame(frame)});window.rivalRunways.ready=true}

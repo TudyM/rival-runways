@@ -68,7 +68,7 @@ export function buildTerrain(scene,tex,quality,renderer){
   for(let cj=0;cj<16;cj++)for(let ci=0;ci<16;ci++){let mx=-99;for(let j=0;j<=C;j+=2)for(let i=0;i<=C;i+=2)mx=Math.max(mx,H[Math.min(cj*C+j,N-1)*N+Math.min(ci*C+i,N-1)]);if(mx<-3)continue;
     const m=new T.Mesh(make(ci,cj,3),mat);m.receiveShadow=true;m.matrixAutoUpdate=false;const t={m,ci,cj,g:[,,,m.geometry],x:(ci+.5)*C*CELL-SIZE/2,z:(cj+.5)*C*CELL-SIZE/2,trees:null};scene.add(m);tiles.push(t)}
   plantTrees(scene,tex,tiles,quality,renderer);
-  const reach=[[900,2200,4600],[1300,3000,6000],[1700,3800,7500]][quality],treeR=[1700,2900,4300][quality];
+  const reach=[[900,2200,4600],[1300,3000,6000],[1700,3800,7500],[2600,5600,10000]][quality],treeR=[1700,2900,4300,6800][quality];
   return{tD,select(cam){for(const t of tiles){const d=Math.hypot(cam.x-t.x,cam.z-t.z)-560,h=Math.max(d,cam.y*.6),l=h<reach[0]?0:h<reach[1]?1:h<reach[2]?2:3;if(!t.g[l])t.g[l]=make(t.ci,t.cj,l);t.m.geometry=t.g[l];if(t.trees){t.trees.visible=Math.max(d,cam.y*.7)<treeR;t.trees.castShadow=d<150}}}}}
 
 function plantTrees(scene,tex,tiles,quality){
@@ -79,7 +79,7 @@ function plantTrees(scene,tex,tiles,quality){
   const patch=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float kind;').replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((uv.x+kind)*.25,uv.y);');s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','vec4 tc=texture2D(map,vMapUv,-.6);diffuseColor.rgb*=tc.rgb;diffuseColor.a=min(tc.a*1.5,1.);').replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection=1.;')};
   mat.onBeforeCompile=s=>{patch(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex.trees,alphaTest:.42,side:T.DoubleSide});depth.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float kind;').replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((uv.x+kind)*.25,uv.y);')};
-  const r=seeded(91),step=[17,12.5,10][quality],o=new T.Object3D(),cl=new T.Color();
+  const r=seeded(91),step=[17,12.5,10,8.4][quality],o=new T.Object3D(),cl=new T.Color();
   for(const t of tiles){const list=[],x0=t.x-32*CELL,z0=t.z-32*CELL,n=Math.floor(64*CELL/step);
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=x0+(i+r())*step,z=z0+(j+r())*step,q=(clamp(Math.round((z+SIZE/2)/CELL),0,N-1)*N+clamp(Math.round((x+SIZE/2)/CELL),0,N-1))*4,a=r(),b=r(),e=r();if(mask[q]/255*.95<a)continue;const h=ground(x,z);if(h<5)continue;list.push([x,h,z,b,e])}
     if(!list.length)continue;const gg=geo.clone(),kind=new Float32Array(list.length),m=new T.InstancedMesh(gg,mat,list.length);

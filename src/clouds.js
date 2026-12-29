@@ -3,9 +3,9 @@ import * as T from 'three';
 import {V3,seeded,clamp,lerp} from './util.js';
 import {SKY,SUN,A} from './atmos.js';
 export function buildClouds(scene,tex,quality){
-  const r=seeded(23),clouds=[],puffs=[];
-  for(let i=0;i<[26,40,54][quality];i++){const a=r()*6.283,d=Math.sqrt(r())*11500,x=Math.cos(a)*d,z=Math.sin(a)*d,big=r()<.35,w=big?r(980,560):r(520,200),y=r(1650,1050),h=w*r(big?.75:.6,.32),c={x,y,z,w,h,p:[]};clouds.push(c);
-    const n=Math.round(lerp(20,72,clamp((w-200)/780))*[.7,.9,1][quality]);
+  const clouds=[],puffs=[];
+  for(let i=0;i<56;i++){const r=seeded(1009+i*7919);r();r();const a=r()*6.283,d=Math.sqrt(r())*11500,x=Math.cos(a)*d,z=Math.sin(a)*d,big=r()<.35,w=big?r(980,560):r(520,200),y=r(1650,1050),h=w*r(big?.75:.6,.32),c={x,y,z,w,h,p:[]};clouds.push(c);
+    const n=Math.round(lerp(20,72,clamp((w-200)/780))*[.55,.8,1,1.25][quality]);
     for(let k=0;k<n;k++){const b=r()*6.283,q=Math.sqrt(r())*w,u=r()**1.5*(1-(q/w)**2*.8),s=lerp(.62,.42,u)*w*r(1.2,.8)+40;c.p.push([x+Math.cos(b)*q,y+u*h*1.35,z+Math.sin(b)*q*.75,s,Math.floor(r()*4),r()*6.283,clamp(.34+u*.62+(Math.cos(b)*SUN.x+Math.sin(b)*SUN.z)*q/w*.34)])}
     puffs.push(...c.p)}
   const n=puffs.length,g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
