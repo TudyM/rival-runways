@@ -33,7 +33,7 @@ export class Effects{
   explode(p,k=1){
     for(let i=0;i<20*k;i++)this.puff(p,jit(26*k).add(new V3(0,8,0)),{size:rnd(5,2)*k,grow:2.1,life:rnd(.75,.3),color:[rnd(6,3.5),rnd(2.2,1.1),.3],glow:1,alpha:1,drag:3});
     for(let i=0;i<26*k;i++)this.puff(p,jit(20*k).add(new V3(0,rnd(14),0)),{size:rnd(5.5,2.5)*k,grow:3.2,life:rnd(5.5,2.2),color:i%3?[.05,.045,.04]:[.22,.2,.18],alpha:.85,drag:1.6,grav:-1.4});
-    for(let i=0;i<30*k;i++)this.puff(p,jit(70).add(new V3(0,20,0)),{size:rnd(.5,.2),grow:.4,life:rnd(1.6,.5),color:[7,3,.7],glow:1,alpha:1,drag:.7,grav:20});this.sound.boom(p,k)}
+    for(let i=0;i<30*k;i++)this.puff(p,jit(70).add(new V3(0,20,0)),{size:rnd(.5,.2),grow:.4,life:rnd(1.6,.5),color:[7,3,.7],glow:1,alpha:1,drag:.7,grav:20});this.sound.boom(p,k);if(this.weather)this.weather.light(p,Math.min(k,1.6))}
   splash(p,k=1){for(let i=0;i<30*k;i++)this.puff(p,new V3(rnd(7,-7)*k,rnd(30,8)*Math.sqrt(k),rnd(7,-7)*k),{size:rnd(1.8,.6)*k,grow:2.4,life:rnd(2.2,1),color:[.85,.92,.95],alpha:.7,grav:17,drag:.5});if(k>1.5)this.sound.boom(p,.6)}
   dust(p,k=1){for(let i=0;i<5*k;i++)this.puff(p,new V3(rnd(3,-3),rnd(7,2)*k,rnd(3,-3)),{size:rnd(1,.4)*k,grow:3.2,life:rnd(1.6,.7),color:[.42,.33,.22],alpha:.6})}
   hit(p,shell){for(let i=0;i<(shell?9:4);i++)this.puff(p,jit(shell?26:16),{size:shell?.5:.25,grow:.4,life:rnd(.35,.12),color:[7,4,1.4],glow:1,alpha:1});if(shell){this.puff(p,jit(3),{size:1.3,grow:1.6,life:.16,color:[6,3.4,1],glow:1,alpha:1});for(let i=0;i<3;i++)this.puff(p,jit(6),{size:.8,grow:3,life:.9,color:[.2,.19,.18],alpha:.6})}}

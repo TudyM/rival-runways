@@ -13,6 +13,7 @@ import {makeRenderer,Pipeline,GLASS} from './post.js';
 import {Plane,step as flyStep,think} from './flight.js';
 import {Effects,Streaks} from './fx.js';
 import {Guns} from './weapons.js';
+import {Weather} from './weather.js';
 import {Sound} from './audio.js';
 import {hud,drawHud,keyName} from './hud.js';
 import {opt,keys,btn,read,turnAim,initInput,ACTIONS} from './input.js';
@@ -25,7 +26,7 @@ const load=k=>{try{return JSON.parse(store.get('rr-'+k,'null'))}catch{return nul
 /* ───────── state ───────── */
 const pick={mode:store.get('rr-mode','dogfight'),variant:store.get('rr-variant','strait'),plane:PLANES[store.get('rr-plane')]?store.get('rr-plane'):'kestrel',plane2:PLANES[store.get('rr-plane2')]?store.get('rr-plane2'):'javelin',how:'solo',rival:store.get('rr-rival','none'),level:BOTS[store.get('rr-bot')]?store.get('rr-bot'):'normal'};
 let planes=[],views=[],feedT=0,bumpT=0,seenT=0,flakT=0,time=0,locked=false,noLock=false,mode=null,queue=[],extraSolids=[],things=[];
-let scene,renderer,pipe,sun,land,sea,grass,puffs,fx,guns,streaks,pitScene,pitSun,basesOn=true;const sound=new Sound(),pool={};
+let weather,scene,renderer,pipe,sun,land,sea,grass,puffs,fx,guns,streaks,pitScene,pitSun,basesOn=true;const sound=new Sound(),pool={};
 const a=new V3(),b=new V3(),q0=new Q();
 const game={on:false,how:'',over:false,paused:false,waiting:false};
 /** What the modes see. */
@@ -38,6 +39,7 @@ const g={
   say(t){$('feed').textContent=t;$('feed').hidden=false;feedT=3.4},big(t,s=''){g.shout={t:String(t),s,k:0}},float(p,t,c){g.floats.push({p:new V3().copy(p),t,c,k:0})},beep(k,n){sound.beep(k,n)},
   addPlane(team,type,o={}){const p=new Plane(team,type);p.lane=o.lane||0;p.name=o.name||'';if(o.ai){p.bot={t:rnd(9),brk:0,burst:0,side:1};p.auto=true;p.level=BOTS[o.level||'normal']}if(o.rival)p.rival=true;p.model=getModel(type,team,o.own);planes.push(p);return p},
   removePlane(p){putModel(p);planes=planes.filter(q=>q!==p)},
+  keyName(p,k){return keyName(views.find(w=>w.p===p)||views[0],k)},remove(o){scene.remove(o);things=things.filter(q=>q!==o)},capture(f){snaps.push(f)},nose(p,c){c.position.copy(p.pos).addScaledVector(p.f,5).addScaledVector(p.u,.6);c.up.copy(p.u);c.lookAt(a.copy(c.position).addScaledVector(p.f,100));c.updateProjectionMatrix();c.updateMatrixWorld();c.matrixWorldInverse.copy(c.matrixWorld).invert()},
   reaim(p){const w=views.find(w=>w.p===p);if(w)resetAim(w)},damage,strike,onHit,kill,finish,
   pop(t){popTarget(t)}
 };
@@ -51,7 +53,7 @@ const ev={ // what the physics reports back
   touch:(p,vy)=>{sound.thud(p.pos,p.belly?2:.8);p.shake=1;mode&&mode.touch&&mode.touch(p,vy);for(let i=0;i<(p.belly?26:12);i++)fx.puff(a.copy(p.pos).add(b.set(rnd(3,-3),-2,rnd(3,-3))),b.copy(p.vel).multiplyScalar(.25).add(jit(3)),p.belly?{size:.3,grow:.4,life:.6,color:[6,3.2,1],glow:1,alpha:1,grav:9}:{size:.8,grow:3.4,life:1.1,color:[.75,.74,.72],alpha:.45})},
   wire:p=>{sound.thud(p.pos,2);p.shake=1.4},towed:p=>{p.jump=true}};
 function damage(p,n,by,quiet){
-  if(p.dead||game.over||p.remote||p.hold)return;p.hp-=n/p.spec.tough;if(!quiet){p.hurt=Math.min(1,p.hurt+.45);p.shake=Math.max(p.shake,.6);sound.hitBy(p.pos)}if(by){p.lastBy=time;p.by=by}
+  if(p.dead||game.over||p.remote||p.hold)return;n*=(by&&mode&&mode.harm)||1;p.hp-=n/p.spec.tough;if(!quiet){p.hurt=Math.min(1,p.hurt+.45);p.shake=Math.max(p.shake,.6);sound.hitBy(p.pos)}if(by){p.lastBy=time;p.by=by}
   const r=Math.random(),k=r<.3?'engine':r<.66?'wings':r<.86?'tail':'tank';p.parts[k]=Math.max(0,p.parts[k]-n/p.spec.tough/60*rnd(1.35,.45));if(k==='wings')p.bias=clamp(p.bias+rnd(.5,-.5),-1,1);
   if(!p.burning&&(p.parts.engine<.45||p.parts.tank<.55)&&Math.random()<n*.012)p.burning=1;
   if(p.hp<=0)kill(p,by||p.lastBy>time-9?'shot':'flak',by||p.by)}
@@ -60,10 +62,12 @@ function lost(p,how,by){ // shared by local and online losses
   p.how=how;if(p.remote)p.dead=1;const m=p.model;m.g.position.copy(p.pos);m.g.quaternion.copy(p.q);const low=p.pos.y<floorAt(p.pos.x,p.pos.z)+7;
   if(low){if(ground(p.pos.x,p.pos.z)<0)fx.splash(p.pos,2.4);fx.explode(p.pos,1.2);p.wreck=null}else p.wreck=fx.wreck(m,p.vel);p.inp.fire=false;p.by=null;
   const nm=q=>q.name||(planes.length>2?(views.some(w=>w.p===q)?'You':TEAM[q.team].name+' '+q.spec.name):TEAM[q.team].name);if(mode&&mode.fight)g.say(how==='shot'&&by?`${nm(by)} shot down ${nm(p)}`:how==='shot'?`${nm(p)} was shot down`:how==='flak'?`${nm(p)} was hit by ground fire`:`${nm(p)} crashed`);
-  if(by&&views.some(w=>w.p===by)){sound.beep('kill');const w=views.find(w=>w.p===by);w.kick=1;g.float(p.pos,'Kill','#ffc95c')}mode&&mode.lost(p,how,by)}
+  if(by&&views.some(w=>w.p===by)){sound.beep('kill');const w=views.find(w=>w.p===by);w.kick=1;g.float(p.pos,'Kill','#ffc95c');bonus(w)}mode&&mode.lost(p,how,by)}
+/** Several in a row deserve a shout. */
+function bonus(w){slowmo=.6;w.run=time-(w.last??-99)<14?(w.run||1)+1:1;w.last=time;const n=['','','Double kill','Triple kill','Four in a row','Unstoppable'][Math.min(w.run,5)];if(n&&views.length===1){g.big(n);sound.beep('streak',w.run)}}
 function onHit(by,e,q){const n=q.dmg*(by.bot?by.level.damage:1);fx.hit(a.copy(e.pos).add(jit(2.2)).addScaledVector(e.vel,.01),q.kind);by.mark=.16;if(views.some(w=>w.p===by))sound.hitting(by.pos,q.kind);if(e.remote)by.dealt+=n;else damage(e,n,by)}
 function popTarget(t){if(t.dead)return;t.dead=true;if(t.obj)t.obj.visible=false;for(let i=0;i<16;i++)fx.puff(a.copy(t.pos).add(jit(4)),jit(13),{size:rnd(1.3,.5),grow:.7,life:rnd(1.5,.6),color:t.gold?[1.6,1.1,.3]:[[.75,.2,.14],[.16,.36,.7],[.24,.48,.27],[.86,.56,.16]][t.i%4||0],alpha:.95,grav:7,drag:1.6});sound.pop(t.pos)}
-function strike(t,n,by,pos,kind){if(t.dead)return;const me=by&&views.some(w=>w.p===by);if(by){by.mark=.16;if(me)sound.hitting(by.pos,kind)}if(by&&by.bot)n*=by.level.damage;t.hp-=n;if(t.hp>0)return;if(t.balloon){popTarget(t);if(mode.popped&&by)mode.popped(t,by);return}t.dead=true;t.hp=0;if(me){views.find(w=>w.p===by).kick=1;sound.beep('kill')}if(t.m){t.m.g.visible=false}mode.down&&mode.down(t,by)}
+function strike(t,n,by,pos,kind){if(t.dead)return;const me=by&&views.some(w=>w.p===by);if(by){by.mark=.16;if(me)sound.hitting(by.pos,kind)}if(by&&by.bot)n*=by.level.damage;t.hp-=n;if(t.hp>0)return;if(t.balloon){popTarget(t);if(mode.popped&&by)mode.popped(t,by);return}t.dead=true;t.hp=0;if(me){const w=views.find(w=>w.p===by);w.kick=1;sound.beep('kill');bonus(w)}if(t.m){t.m.g.visible=false}mode.down&&mode.down(t,by)}
 function flak(dt){ // base guns keep attackers from camping a runway
   flakT-=dt;const go=flakT<=0;if(go)flakT=.13;
   for(const p of planes){const base=1-p.team,z=TEAM[base].sign*RULES.baseZ;p.flak=basesOn&&!p.dead&&!p.gone&&!p.hold&&Math.hypot(p.pos.x,p.pos.z-z,p.pos.y-RULES.padY)<RULES.flakRange;if(!p.flak)continue;
@@ -111,6 +115,7 @@ function finish(o){
   let got=null;if(game.how==='solo'&&o.value!==undefined&&(def.medal||def.medalFor)&&g.solo)got=award(key(),def.medalFor?def.medalFor(pick.variant):def.medal,o.value);
   if(o.scores&&game.how==='solo'&&win&&!def.rival)got=award(key(),{at:[1,2,3]},{easy:1,normal:2,ace:3}[pick.level]);
   const show=()=>{if(!game.over||!game.on)return;sound.beep(win===false?'lose':'fanfare');$('endT').textContent=title;const L=$('endL');L.textContent='';for(const l of lines){const d=document.createElement('p');d.textContent=l;L.append(d)}
+    const Sh=$('endS');Sh.textContent='';Sh.hidden=!o.shots||!o.shots.length;for(const[u,t]of o.shots||[]){const f=document.createElement('figure'),i=new Image(),q=document.createElement('figcaption');i.src=u;i.alt=t;q.textContent=t;f.append(i,q);Sh.append(f)}
     const M=$('endM');M.hidden=!got;if(got){M.dataset.m=got.medal;$('endMT').textContent=(got.medal?['','Bronze','Silver','Gold'][got.medal]+' medal':'No medal yet')+(got.next?`. ${['Bronze','Silver','Gold'][got.medal]} at ${(def.fmt||String)(got.next)}`:'')+(got.record?'. New best!':'')}
     $('end').hidden=false;$('pause').hidden=true;$('bNext').hidden=!def.variants||game.how!=='solo';if(document.pointerLockElement)document.exitPointerLock()};
   g.later(o.settle??1.1,show);game.show=show}
@@ -132,7 +137,7 @@ function step(dt){
     if(game.how==='online'){netStep(dt,planes);if(!game.on)return}
     for(const p of planes){p.acc=p.acc||new V3();p.ov=p.ov||p.vel.clone();a.copy(p.vel).sub(p.ov).divideScalar(dt||1);if(a.length()>130)a.set(0,0,0);p.acc.lerp(a,ease(9,dt));p.ov.copy(p.vel)}
     for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++){const x=planes[i],y=planes[j];if(x.dead||y.dead||x.gone||y.gone||x.hold||y.hold||time<bumpT||x.pos.distanceTo(y.pos)>8.5||(!mode.fight&&!x.bot&&!y.bot))continue;bumpT=time+1.2;g.say('Mid-air collision');sound.thud(x.pos,3);for(let i=0;i<4;i++)fx.hit(a.copy(x.pos).lerp(y.pos,.5),1);const n=a.copy(x.pos).sub(y.pos).normalize().clone();for(const[p,s,o]of[[x,1,y],[y,-1,x]])if(!p.remote){p.pos.addScaledVector(n,s*4);p.vel.addScaledVector(n,s*14);p.wr+=s*3;damage(p,38,o.team!==p.team?o:null)}}
-    for(const p of planes)if(!p.dead&&!p.gone&&!game.over){let e=p.bot&&p.aimed||p.target;if(!p.bot&&g.targets.length&&(!e||e.pos.distanceTo(p.pos)>GUNS.assistRange)){let m=GUNS.assistRange;for(const t of g.targets)if(!t.dead&&!t.ghost&&t.team!==p.team){const d=t.pos.distanceTo(p.pos);if(d<m&&a.copy(t.pos).sub(p.pos).normalize().dot(p.f)>.985){m=d;e=t}}}guns.fire(p,e,dt,p.bot?p.level.skill*.6:1)}
+    for(const p of planes)if(!p.dead&&!p.gone&&!game.over){let e=p.bot&&p.aimed||p.target;if(!p.bot&&g.targets.length&&(!e||e.pos.distanceTo(p.pos)>GUNS.assistRange)){let m=GUNS.assistRange;for(const t of g.targets)if(!t.dead&&!t.ghost&&t.team!==p.team){const d=t.pos.distanceTo(p.pos);if(d<m&&a.copy(t.pos).sub(p.pos).normalize().dot(p.f)>.985){m=d;e=t}}}if(!mode.noGuns)guns.fire(p,e,dt,p.bot?p.level.skill*.6:1)}
     if(basesOn)flak(dt);if(!game.over&&(game.how!=='online'||net.up||game.waiting)){mode.t+=dt;mode.step(dt)}}
   guns.step(dt,g)}
 
@@ -176,7 +181,7 @@ function resize(){W=innerWidth||1;H=innerHeight||1;if(!renderer)return;renderer.
 addEventListener('resize',resize);
 function draw(dt){
   const R=rects(),k=pr(),r=renderer;pipe.begin();
-  views.forEach((w,i)=>{const[x,y,vw,vh]=R[i],c=w.cam,p=w.p,px=Math.round(x*k),py=Math.round((H-y-vh)*k),pw=Math.round(vw*k),ph=Math.round(vh*k);c.aspect=vw/vh;c.updateProjectionMatrix();c.updateMatrixWorld();land.select(c.position);if(puffs)puffs.sort(c.position);fx.sort(c.position);grass.update(c.position,time);streaks.update(w,p,dt);
+  views.forEach((w,i)=>{const[x,y,vw,vh]=R[i],c=w.cam,p=w.p,px=Math.round(x*k),py=Math.round((H-y-vh)*k),pw=Math.round(vw*k),ph=Math.round(vh*k);c.aspect=vw/vh;c.updateProjectionMatrix();c.updateMatrixWorld();land.select(c.position);if(puffs)puffs.sort(c.position);fx.sort(c.position);grass.update(c.position,time);streaks.update(w,p,dt);weather.view(w,w.menu||p.dead?b.set(0,0,0):p.vel,game.paused?0:dt);
     const hgt=p.pos.y-floorAt(p.pos.x,p.pos.z),s=w.menu?26:hgt<90?lerp(34,120,smooth(0,60,c.position.distanceTo(p.pos)))*(views.length>1?.9:1):18,S=sun.shadow.camera;if(S.right!==s){Object.assign(S,{left:-s,right:s,top:s,bottom:-s});S.updateProjectionMatrix()}sun.target.position.copy(p.pos);sun.position.copy(p.pos).addScaledVector(SUN,500);sun.target.updateMatrixWorld();
     const pit=w.mode==='pit'&&!p.dead&&!w.menu,m=p.model;if(pit)m.g.visible=false;
     if(pipe.fancy&&views.length<2&&c.position.y<2600){sea.u.ref.value=1;pipe.mirror(scene,c,sea,land)}else sea.u.ref.value=0;
@@ -186,12 +191,12 @@ function draw(dt){
     c.layers.set(0);pipe.sun(i,c,px,py,pw,ph);pipe.speed(i,c,p,w.blur||0,px,py,pw,ph)});
   const u=pipe.grade.uniforms;u.split.value.set(views.length>1&&R[1][0]?.5:2,views.length>1&&!R[1][0]?1.5:0);pipe.finish(dt)}
 function render(dt){
-  sea.time.value=time;pipe.time.value=time;for(const[o,s]of spinners)o.rotation.y+=s*dt;for(const p of planes)dress(p,dt);if(!game.paused)fx.step(dt);
+  sea.time.value=time;pipe.time.value=time;for(const[o,s]of spinners)o.rotation.y+=s*dt;for(const p of planes)dress(p,dt);if(!game.paused)fx.step(dt);weather.step(dt,views[0].cam.position,!game.paused);for(const p of planes)if(p.flash>0&&!p.dead&&(timeKey==='night'||timeKey==='storm'))weather.light(a.copy(p.pos).addScaledVector(p.f,7),.10);
   for(const w of views)camera(w,dt);sound.ears=game.on?views.map(w=>({pos:w.cam.position,right:a.set(1,0,0).applyQuaternion(w.cam.quaternion).clone(),p:w.p,vel:w.p.vel,inside:w.mode==='pit'})):[];sound.update(planes,game.on&&!game.paused,dt);
   if(feedT>0&&(feedT-=dt)<=0)$('feed').hidden=true;for(const f of g.floats)f.k+=dt;g.floats=g.floats.filter(f=>f.k<1.6);if(g.shout&&(g.shout.k+=dt)>2.6)g.shout=null;
-  draw(dt);hud.begin();if(game.on){showScore();const R=rects();views.forEach((w,i)=>drawHud(w,R[i],game,g,mode));if(views.length>1)hud.split(R[1])}}
-let prev=0,slow=0,frames=0,warned=false;
-function tick(dt){if(!scene)return;const n=Math.max(1,Math.ceil(dt*90));if(!game.paused)for(let i=0;i<n;i++)step(dt/n)}
+  if(snaps.length){const w=views[0],k0=w.cam,md=w.mode,m=w.p.model;w.cam=new T.PerspectiveCamera(34,1,1,60000);g.nose(w.p,w.cam);w.mode='chase';m.g.visible=false;const bl=w.blur;w.blur=0;draw(0);w.blur=bl;m.g.visible=!w.p.dead;const c=document.createElement('canvas');c.width=400;c.height=225;const G=$('gl'),k=Math.max(400/G.width,225/G.height);c.getContext('2d').drawImage(G,200-G.width*k/2,112-G.height*k/2,G.width*k,G.height*k);const u=c.toDataURL('image/jpeg',.82);for(const f of snaps)f(u);snaps=[];w.cam=k0;w.mode=md}draw(dt);hud.begin();if(game.on){showScore();const R=rects();views.forEach((w,i)=>drawHud(w,R[i],game,g,mode));if(views.length>1)hud.split(R[1])}}
+let snaps=[];let slowmo=0;let prev=0,slow=0,frames=0,warned=false;
+function tick(dt){if(!scene)return;if(slowmo>0){slowmo-=dt;if(game.how==='solo'&&!calm)dt*=lerp(1,.32,smooth(0,.25,slowmo))}const n=Math.max(1,Math.ceil(dt*90));if(!game.paused)for(let i=0;i<n;i++)step(dt/n)}
 function frame(t){requestAnimationFrame(frame);const real=clamp((t-prev)/1000||0,0,.25);prev=t;const dt=Math.min(real,.1);tick(dt);render(dt);
   frames++;if(real>.0235)slow++;if(frames>=75){if(slow>45&&!document.hidden){if(scale>.55){scale=Math.max(.5,scale-.14);resize()}else if(quality&&!warned&&game.on){warned=true;g.say('Running slowly. Try a lower graphics setting in the menu')}}frames=slow=0}}
 setInterval(()=>{ // keep flying online while the window is hidden or covered and the browser stops drawing
@@ -214,7 +219,7 @@ async function boot(){
   const s=new T.Scene();initClouds();sun=makeSky(renderer,s);sun.castShadow=true;sun.shadow.mapSize.setScalar([1024,2048,2048,4096][quality]);sun.shadow.bias=-.0003;sun.shadow.normalBias=.045;Object.assign(sun.shadow.camera,{near:5,far:1200});sun.layers.enableAll();
   land=buildTerrain(s,tex,quality);sea=buildSea(s,tex,land.tD);grass=buildGrass(s,tex,quality);puffs=quality<2?buildPuffs(s,tex,quality):null;if(puffs)puffs.mesh.layers.set(GLASS);
   $('loadT').textContent='Rolling out the aircraft…';await new Promise(r=>setTimeout(r,20));const parked=[['kestrel','rhino','sparrow'],['javelin','sparrow','kestrel']];for(const t of[0,1])makeBase(s,tex,t,i=>makeModel(parked[t][i],t));
-  fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);streaks=new Streaks(s);hud.init(tex);pitScene=new T.Scene();pitScene.environment=s.environment;pitScene.environmentIntensity=A.env*.8;pitScene.fog=s.fog;pitSun=new T.DirectionalLight(sun.color,A.power);pitSun.castShadow=true;pitSun.shadow.mapSize.setScalar(1024);Object.assign(pitSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:5,far:60});pitSun.shadow.normalBias=.01;pitSun.shadow.bias=-.0006;pitSun.layers.enableAll();pitScene.add(pitSun,pitSun.target);
+  fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);streaks=new Streaks(s);weather=fx.weather=new Weather(s,renderer,sound,quality);sound.wet=weather.storm;hud.init(tex);pitScene=new T.Scene();pitScene.environment=s.environment;pitScene.environmentIntensity=A.env*.8;pitScene.fog=s.fog;pitSun=new T.DirectionalLight(sun.color,A.power);pitSun.castShadow=true;pitSun.shadow.mapSize.setScalar(1024);Object.assign(pitSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:5,far:60});pitSun.shadow.normalBias=.01;pitSun.shadow.bias=-.0006;pitSun.layers.enableAll();pitScene.add(pitSun,pitSun.target);
   scene=s;pipe=new Pipeline(renderer,quality,tex);toMenu();render(.016);$('load').hidden=true;$('modes').hidden=false;requestAnimationFrame(t=>{prev=t;requestAnimationFrame(frame)});window.rivalRunways.ready=true}
 window.rivalRunways={RULES,game,g,net,opt,pick,tick,step,render,start,toMenu,turnAim,ground,keys,kill,MODES,get mode(){return mode},get planes(){return planes},get views(){return views},get scale(){return scale},get fx(){return fx},get info(){return renderer.info},get pipe(){return pipe}};
 boot()

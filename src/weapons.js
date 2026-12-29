@@ -35,7 +35,7 @@ export class Guns{
   flare(p){for(let k=0;k<4;k++)this.ord.push({type:'flare',p:new V3().copy(p.pos).addScaledVector(p.f,-4),v:new V3().copy(p.vel).multiplyScalar(.55).addScaledVector(p.r,(k-1.5)*9).add(new V3(0,rnd(2,-6),0)),o:new V3(),t:0,owner:p,life:rnd(3.4,2.4)});this.sound.whoosh(p.pos,.8)}
   blast(q,pos,g){ // explosion damage to planes and targets nearby
     for(const e of g.planes)if(!e.dead&&!e.gone&&!e.remote&&e.team!==(q.owner&&q.owner.team)){const L=e.pos.distanceTo(pos);if(L<q.r)g.damage(e,q.dmg*(1-L/q.r*.6),q.owner)}
-    for(const t of g.targets)if(!t.dead&&t.team!==(q.owner&&q.owner.team)){const L=t.dist(pos);if(L<q.r)g.strike(t,q.dmg*(1-L/q.r*.6),q.owner,pos)}}
+    for(const t of g.targets)if(!t.dead&&!t.ghost&&t.team!==(q.owner&&q.owner.team)){const L=t.dist(pos);if(L<q.r)g.strike(t,q.dmg*(1-L/q.r*.6),q.owner,pos)}}
   stepOrd(dt,g){
     for(const q of this.ord){q.t+=dt;q.o.copy(q.p);const T_=q.type;let end=false;
       if(T_==='flare'){q.v.y-=6*dt;q.v.multiplyScalar(Math.exp(-dt*.9));q.p.addScaledVector(q.v,dt);this.fx.puff(q.p,jit(1),{size:1,grow:.5,life:.16,color:[9,5,2.4],glow:1,alpha:1});if(Math.random()<.5)this.fx.puff(q.p,jit(1),{size:.5,grow:4,life:1.6,color:[.7,.7,.72],alpha:.5});if(q.t>q.life)q.gone=true;continue}
@@ -48,7 +48,7 @@ export class Guns{
       q.p.addScaledVector(q.v,dt);
       if(!end){ // direct hits along the path
         for(const e of g.planes)if(T_!=='crate'&&T_!=='homing'&&!e.dead&&!e.gone&&e.team!==q.owner.team&&e.pos.distanceTo(q.p)<8){end=true;break}
-        if(!end)for(const t of g.targets)if(!t.dead&&t.team!==q.owner.team&&t.hit(q.o,q.p)>=0){end=true;break}}
+        if(!end)for(const t of g.targets)if(!t.dead&&!t.ghost&&t.team!==q.owner.team&&t.hit(q.o,q.p)>=0){end=true;break}}
       const gy=ground(q.p.x,q.p.z),wet=gy<0;if(q.p.y<=Math.max(gy,0)){q.p.y=Math.max(gy,0);end=true}
       if(end){q.gone=true;if(T_==='crate'){(wet?this.fx.splash(q.p,.8):this.fx.dust(q.p,1.6));this.sound.thud(q.p,.8)}else{if(wet&&q.p.y<1)this.fx.splash(q.p,T_==='bomb'?2.6:1.6);this.fx.explode(q.p,T_==='bomb'?1.5:.7);this.blast(q,q.p,g)}q.done&&q.done(q.p,q)}
       else{q.m.position.copy(q.p);if(T_!=='crate')q.m.quaternion.setFromUnitVectors(d3.set(0,0,-1),b.copy(T_==='homing'?q.dir:q.v).normalize())}}

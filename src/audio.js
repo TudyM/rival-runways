@@ -33,6 +33,7 @@ export class Sound{
       if(E.e.p.pan)for(const l of[E.e,E.w,E.x])if(l)set(l.p.pan,own?0:pan)}
     const o=active&&this.ears[0]&&this.ears[0].p,fly=o&&!o.dead,q=fly?clamp((o.V-25)/190):0,h=fly&&!o.grounded?clamp(1-o.height/38)*clamp((o.V-50)/90):0,g=fly?clamp((Math.abs(o.g)-2.5)/5):0;
     set(this.wind.g.gain,q*q*.46*(this.ears[0]?.inside?.7:1));set(this.wind.fl.frequency,240+q*1700+g*500);set(this.rush.g.gain,(q**3*.10+g*q*.16+h*.16));set(this.rush.fl.frequency,900+q*1700+g*700);set(this.near.g.gain,h*1.5);
+    if(this.wet){if(!this.rainS)this.rainS=this.loop(this.noise,'bandpass',2300,.35);set(this.rainS.g.gain,active?.07+q*.05:.05)}
     set(this.rumble.g.gain,fly?clamp(o.shake*1.4+(o.grounded?clamp(o.V/45)*.8:0),0,1.6):0);const mv=fly&&o.gearPos>.02&&o.gearPos<.98&&!o.grounded||(fly&&Math.abs(o.flapPos-[0,.4,1][o.flaps])>.02);set(this.gearM.g.gain,mv?.16:0);set(this.gearM.s.playbackRate,1.5);
     if(this.mus)this.mus.step(planes,this.ears)}
   burst(buf,p,dur,f0,f1,vol,type='lowpass',rate=1,Q=.7,wet=0){if(!this.ac||!this.on||!buf)return;const[v,pan]=p?this.hear(p):[1,0],g=v*vol;if(g<.008)return;const ac=this.ac,s=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain(),L=p&&this.ears[0]?this.ears[0].pos.distanceTo(p):0,t=ac.currentTime+Math.min(L/343,2.5);
@@ -45,6 +46,7 @@ export class Sound{
   boom(p,k=1){this.burst(this.noise,p,.12,5200,900,1.4*k,'lowpass',1,.7,.3);this.burst(this.noise,p,1.9*k,1500,50,2.2*k,'lowpass',.8,.7,.5);this.burst(this.brown,p,2.9*k,300,28,5.5*k,'lowpass',.9,.7,.3)}
   hitting(p,shell){this.tone(shell?1250:1850,0,.05,shell?.11:.07,'square',shell?620:1200,0);this.burst(this.noise,p,.07,3600,2200,shell?1.6:.9,'bandpass',1,3)}
   hitBy(p){this.burst(this.noise,p,.16,1700,240,1.8);this.burst(this.noise,p,.12,4200,2600,1.1,'bandpass',1,6);this.tone(rnd(420,300),0,.18,.10,'triangle',150,0)}
+  thunder(D){if(!this.ac||!this.on)return;const v=clamp(1.5-D/6000,.35,1.2);setTimeout(()=>{const near=D<3000;if(near)this.burst(this.noise,null,.5,4200,600,.55*v,'lowpass',1,.7,.5);this.burst(this.brown,null,near?4.5:6,near?420:180,30,3.4*v,'lowpass',.8,.7,.6);setTimeout(()=>this.burst(this.brown,null,5,160,26,2.4*v,'lowpass',.6,.7,.6),700)},Math.min(D/343*1000*.55,6000))}
   thud(p,k=1){this.burst(this.brown,p,.4,260,50,3.5*k);this.burst(this.noise,p,.35,2600,700,.25*k,'bandpass',1,2)}
   click(p){this.burst(this.noise,p,.03,2600,1500,.5,'bandpass',1,4)}
   whoosh(p,k=1){this.burst(this.noise,p,.75,2400,260,.7*k,'bandpass',1,.8,.1);this.burst(this.brown,p,.7,520,90,1.4*k)}
@@ -52,7 +54,7 @@ export class Sound{
   pop(p){this.burst(this.noise,p,.10,4200,500,2.6);this.burst(this.noise,p,.7,1500,200,.8,'bandpass',1,.6)}
   beep(k,n=1){const T=(a,g=.09,ty='triangle',st=.09,du=.22)=>a.forEach((f,i)=>f&&this.tone(f,i*st,du,g,ty));
     if(k==='gate')T([660*2**((n%8)/12),990*2**((n%8)/12)],.11,'triangle',.05,.3);else if(k==='pop')T([740*2**((Math.min(n,8)-1)*2/12),1110*2**((Math.min(n,8)-1)*2/12)],.09,'triangle',.04,.2);else if(k==='tick')T([520],.11,'square',0,.09);else if(k==='go')T([1040],.12,'square',0,.4);else if(k==='step')T([660,880],.09);else if(k==='win')T([523,659,784,1047],.09,'triangle',.08,.35);
-    else if(k==='bad')T([233,175],.12,'sawtooth',.11,.22);else if(k==='kill')T([392,784,1175],.10,'triangle',.05,.4);else if(k==='lock')T([1500,0,1500],.05,'square',.06,.05);else if(k==='warn')T([1900],.05,'square',0,.05);else if(k==='fanfare')T([523,659,784,0,659,784,1047,0,1319],.11,'sawtooth',.10,.5);else if(k==='lose')T([392,370,349,330,0,196],.10,'triangle',.18,.6);else if(k==='ui')T([880],.04,'triangle',0,.08)}
+    else if(k==='bad')T([233,175],.12,'sawtooth',.11,.22);else if(k==='kill')T([392,784,1175],.10,'triangle',.05,.4);else if(k==='streak')T([523,784,1047,1319,1568].slice(0,Math.min(n+1,5)),.12,'sawtooth',.07,.4);else if(k==='shutter'){this.burst(this.noise,null,.05,5200,2400,.5,'bandpass',1,1.5);setTimeout(()=>this.burst(this.noise,null,.07,3600,1500,.45,'bandpass',1,1.5),70)}else if(k==='lock')T([1500,0,1500],.05,'square',.06,.05);else if(k==='warn')T([1900],.05,'square',0,.05);else if(k==='fanfare')T([523,659,784,0,659,784,1047,0,1319],.11,'sawtooth',.10,.5);else if(k==='lose')T([392,370,349,330,0,196],.10,'triangle',.18,.6);else if(k==='ui')T([880],.04,'triangle',0,.08)}
 }
 /* ───────── music: a slow theme for the menu, drums and low strings that grow with the fight ───────── */
 const CH={menu:[[45,52,57,60,64],[41,48,53,57,60],[48,55,60,64,67],[43,50,55,59,62]],calm:[[48,55,60,64,67],[45,52,57,60,64],[41,48,53,57,60],[43,50,55,59,62]],fight:[[38,45,50,53,57],[34,41,46,50,53],[36,43,48,52,55],[33,40,45,49,52]]},hz=m=>440*2**((m-69)/12);

@@ -25,7 +25,7 @@ export class Pipeline{
     this.time={value:0};
     this.mCloud=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{...D(),...cloudU,tNoise:{value:tex.noise},time:this.time,eye:{value:new T.Vector3()}},vertexShader:VS,
       fragmentShader:MARCH+DEPTH+`varying vec2 u;uniform vec3 eye;void main(){vec3 vr=vray(u);float z=dz(u);float k=length(vr);vec3 rd=normalize(mat3(camW)*vr);float maxT=z>nf.y*.98?1e6:z*k;
-        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=march(eye,rd,maxT,j,${quality>2?92:60});}`});
+        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*floor(mod(time*60.,64.)),vec2(.06711056,.00583715))));gl_FragColor=march(eye,rd,maxT,j,${quality>2?92:60});}`});
     this.mAO=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:D(),vertexShader:VS,fragmentShader:DEPTH+`varying vec2 u;
       vec3 vp(vec2 q){return vray(q)*dz(q);}
       void main(){float z=dz(u);if(z>3500.){gl_FragColor=vec4(1.);return;}vec3 P=vray(u)*z;vec2 e=1./(vec2(textureSize(tDepth,0))*rect.zw)*1.5;

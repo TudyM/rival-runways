@@ -82,6 +82,10 @@ summary{cursor:pointer;font-weight:700;padding:12px 0 8px}
 .over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0c1c2499;text-align:center;padding:20px}
 .over h2{font:400 clamp(38px,8vw,72px)/1 "Saira Stencil One",Impact,sans-serif;margin:0}
 .over #endL{display:block}
+.over #endS{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:10px;max-width:94vw}
+.over #endS[hidden]{display:none}
+#endS figure{margin:0;background:#f7f2e6;color:#14262e;padding:6px 6px 4px;border-radius:2px;font-size:15px;text-align:center}
+#endS img{display:block;width:100%;height:auto}
 .over #endL p{margin:0;font-size:20px}
 #endM{display:flex;gap:10px;align-items:center;margin:0;font-size:20px}
 #endM .dots{width:26px;height:26px}

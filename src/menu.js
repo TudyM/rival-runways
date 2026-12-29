@@ -24,7 +24,7 @@ export function initMenu(api){
   $('oMouse').onchange=e=>{opt.mouse=e.target.checked;store.set('rr-mouse',opt.mouse?'1':'0');showKeys();api.schemes()};$('oFlip').onchange=e=>{opt.flip=e.target.checked;store.set('rr-flip',opt.flip?'1':'0');showKeys()};$('oSens').oninput=e=>{opt.sens=+e.target.value;store.set('rr-sens',opt.sens)};
   $('menu').addEventListener('pointerdown',()=>api.sound.start(),{once:true});showKeys();sync()}
 export function showMenu(){$('menu').hidden=false;$('bJoin').hidden=!/^#[a-z0-9]{6}$/.test(location.hash);sync();$('bFly').focus({preventScroll:true})}
-function showKeys(){const o=A.opt,f=o.flip,x=T_('R','engine on, off')+T_('Shift','boost')+T_('F','flaps')+T_('G','landing gear')+T_('B','brakes')+T_('X','special: rockets, crates, flares')+T_('V','cockpit view')+T_('T','look at the target')+T_('M','sound');
+function showKeys(){const o=A.opt,f=o.flip,x=T_('R','engine on, off')+T_('Shift','boost')+T_('F','flaps')+T_('G','landing gear')+T_('B','brakes')+T_('X','special: bombs, flares, camera…')+T_('V','cockpit view')+T_('T','look at the target')+T_('M','sound');
   $('kBlue').innerHTML=(o.mouse?T_('Mouse','steer')+T_('Left button','fire')+T_('Right button','zoom')+T_('W S, wheel','throttle')+T_('A D','roll')+T_('Q E','rudder')+T_('C','look around'):T_('A D','turn')+T_('S W',f?'nose down, up':'nose up, down')+T_('E Q','throttle up, down')+T_('Space','fire'))+x;
   $('kRed').innerHTML=T_('← →','turn')+T_('↓ ↑',f?'nose down, up':'nose up, down')+T_('. ,','throttle up, down')+T_('Enter','fire')+T_('P','engine on, off')+T_('Right Shift','boost')+T_('O','flaps')+T_('L','landing gear')+T_('K','brakes')+T_('N','special')+T_(';','cockpit view')+T_("'",'look at the target')}
 function sync(){

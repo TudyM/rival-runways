@@ -7,18 +7,10 @@ import {PLANES,ORDER} from './planes.js';
 import {floorAt,ground} from './terrain.js';
 import {Target,makeGate,makeBalloon,makeShip,makeCarrier,makeZone,makeCrown,makeMark} from './things.js';
 import {makeModel,poseModel} from './model.js';
-const a=new V3(),b=new V3(),AMB='#ffc95c',PALE='#fff8ec',GOOD='#7ddc8a';
-export const clock=t=>{t=Math.max(0,t);return`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`},lap=t=>`${Math.floor(t/60)}:${(t%60).toFixed(2).padStart(5,'0')}`;
-const pts=n=>Math.round(n).toLocaleString('en-US');
-class Mode{
-  constructor(g){this.g=g;this.t=0;this.bases=false}
-  start(){} step(dt){} place(p){p.spawn(!this.cold,p.lane||0)} status(){return null} prompt(){return''} marks(){return[]} scores(){return null}
-  lost(p,how,by){} respawn(p){return true} bot(p){return{}} respawnTime=4; fight=true;
-  you(){return this.g.views[0].p}
-  finish(o){if(!this.over){this.over=true;this.g.finish(o)}}
-}
-const faceOff=(p,d=1900,y=900)=>{const s=TEAM[p.team].sign;p.airStart((p.lane||0)*1+s*40,y,s*d,s>0?0:Math.PI)};
-
+import {Mode,AMB,PALE,GOOD,clock,lap,pts,faceOff,spawnFoe,hug,Dogfight,Duel} from './mode.js';
+import {MORE} from './missions.js';
+const a=new V3(),b=new V3();
+export{clock,lap};
 /* ═════════ learning ═════════ */
 class School extends Mode{
   cold=true;fight=false;
@@ -53,28 +45,13 @@ class Carrier extends Mode{
 }
 
 /* ═════════ versus ═════════ */
-class Dogfight extends Mode{
-  constructor(g){super(g);this.bases=true} cold=true;limit=5;
-  scores(){const[x,y]=this.g.planes;return[y.deaths,x.deaths]} bot(p){return{avoid:true}}
-  step(){const s=this.scores();if(Math.max(...s)>=this.limit)this.finish({scores:s,settle:2.4})}
-}
-class Duel extends Dogfight{
-  constructor(g){super(g);this.bases=false} cold=false;respawnTime=3;
-  start(){this.go=3.2} place(p){faceOff(p,1750,1000);p.hold=this.go>0||this.next>0}
-  step(dt){super.step(dt);const g=this.g;if(this.over)return;const n0=Math.ceil(this.go);if(this.go>0){this.go-=dt;if(Math.ceil(this.go)!==n0||this.go<=0){this.go>0?g.big(Math.ceil(this.go)):g.big('Fight!');g.beep(this.go>0?'tick':'go')}if(this.go<=0)for(const p of g.planes)p.hold=false}}
-  lost(p){for(const q of this.g.planes)if(q!==p&&!q.remote)q.reset=2.9;this.go=5.2}
-  status(){return this.go>0?null:['First to 5']}
-}
 const strait=z=>160*Math.sin(z/500);
 export const COURSES={
   strait:{name:'Strait sprint',par:74,start:[0,4300,150,0],g:[[0,3500,120],[0,2700,75],[20,2000,60],[strait(1500),1500,50],[strait(1000),1000,42],[strait(500),500,42],[strait(0),0,42],[strait(-500),-500,42],[strait(-1000),-1000,50],[strait(-1500),-1500,65],[0,-2200,80],[60,-3000,120],[400,-3900,220],[1300,-4400,330],[2300,-4200,360]]},
   tour:{name:'Island tour',par:212,start:[1500,4300,320,.3],g:[[1200,3400,300],[1900,2300,190],[2900,2000,140],[4500,1900,170],[5000,900,230],[5500,-200,260],[5100,-1300,240],[4200,-1300,260],[3000,-1700,200],[1900,-1900,160],[900,-1500,130],[strait(-700),-700,90],[-200,200,90],[-700,1500,120],[-1800,1700,150],[-2800,1500,170],[-3900,1100,190],[-4600,200,260],[-4300,-900,220],[-3200,-1600,180],[-2000,-2000,150],[-700,-2100,110],[0,-1300,90],[strait(-300),-300,60],[60,900,70],[0,1900,90]]},
   ridge:{name:'Ridge runner',par:118,low:46,step:430,path:[[-300,2900],[-900,1950],[-1500,1250],[-2150,650],[-2900,250],[-3050,-450],[-2350,-800],[-1700,-300],[-1200,450],[-500,650],[200,250],[900,350],[1600,750],[2400,750],[2950,150],[2600,-600],[1800,-700],[1100,-300],[400,-900]]},
   corkscrew:{name:'Corkscrew',par:106,start:[0,3000,500,0],g:[[0,2200,500],[250,1500,640],[650,1000,820],[700,350,1000],[250,-150,1120],[-350,0,1000],[-450,600,820],[0,950,640],[500,700,460],[600,50,320],[150,-450,240],[-450,-350,330],[-500,300,520],[0,700,720],[450,250,900],[250,-600,820],[-100,-1400,560],[0,-2300,300]]}};
-/* Courses that hug the ground: sample the route, keep clear of everything within reach of a wing, and limit how steep it gets. */
 const low={};
-function hug(c){const cv=new T.CatmullRomCurve3(c.path.map(([x,z])=>new V3(x,0,z)),false,'centripetal'),L=cv.getLength(),n=Math.round(L/15),P=cv.getSpacedPoints(n),d=L/n,S=.21*d,h=P.map(q=>{let m=0;for(const[i,k]of[[0,0],[28,0],[-28,0],[0,28],[0,-28]])m=Math.max(m,floorAt(q.x+i,q.z+k));return m+c.low});
-  for(let i=1;i<=n;i++)h[i]=Math.max(h[i],h[i-1]-S);for(let i=n-1;i>=0;i--)h[i]=Math.max(h[i],h[i+1]-S);P.forEach((q,i)=>{let t=0,w=0;for(let k=-14;k<=14;k++){const g=15-Math.abs(k);t+=g*h[clamp(i+k,0,n)];w+=g}q.y=Math.max(t/w,h[i]-10)});const out=[],m=Math.round(c.step/d);for(let i=Math.round(700/d);i<=n;i+=m)out.push(P[i]);return{G:out,P,s:P[0]}}
 export function gatesOf(id){const c=COURSES[id];let P;if(c.path){const k=low[id]||(low[id]=hug(c));P=k.G;c.start=[k.s.x,k.s.z,k.s.y+20,Math.atan2(P[0].x-k.s.x,-(P[0].z-k.s.z))]}else P=c.g.map(([x,z,y])=>new V3(x,Math.max(y,floorAt(x,z)+38),z));
   return P.map((p,i)=>{const q=i?P[i-1]:new V3(c.start[0],c.start[2],c.start[1]),r=P[i+1]||p.clone().multiplyScalar(2).sub(q);return{p,d:r.clone().sub(q).normalize(),r:c.low?26:i%5===4?22:27}})}
 class Race extends Mode{
@@ -142,7 +119,6 @@ class Crown extends Mode{
 }
 
 /* ═════════ missions ═════════ */
-const spawnFoe=(g,type,x,y,z,lv,name)=>{const p=g.addPlane(1,type,{ai:true,level:lv,name});const me=g.views[0].p.pos;p.airStart(x,Math.max(y,floorAt(x,z)+150),z,Math.atan2(-(me.x-x),-(me.z-z)));return p};
 class Waves extends Mode{
   constructor(g){super(g);this.bases=false}
   start(){this.n=0;this.pts=0;this.gap=4} place(p){p.airStart(0,700,2600,0)}
@@ -245,7 +221,7 @@ class Shadow extends Mode{
 
 /* ═════════ the list ═════════ */
 const T3=(b,s,g,low)=>({at:[b,s,g],low});
-export const MODES=[
+const LIST=[
   {id:'school',name:'Flight school',text:'Take off, shoot, land. Ten minutes well spent',group:'Learn',make:School,medal:T3(1,1,1),plane:'kestrel'},
   {id:'carrier',name:'Carrier landing',text:'Catch the wire on a deck the size of a stamp',group:'Learn',make:Carrier,medal:T3(900,1700,2450),fmt:pts},
   {id:'dogfight',name:'Dogfight',text:'From your runway to theirs. First to five',group:'Versus',make:Dogfight,vs:1},
@@ -264,4 +240,5 @@ export const MODES=[
   {id:'hunted',name:'Hunted',text:'Homing rockets, six flares, no guns that help',group:'Challenges',make:Hunted,medal:T3(30,60,110),fmt:v=>`${v} s`},
   {id:'shadow',name:'Wingman',text:'Follow the leader through anything he does',group:'Challenges',make:Shadow,medal:T3(25,50,75),fmt:v=>`${v}%`}
 ];
+export const MODES=[...LIST,...MORE];
 export const modeOf=id=>MODES.find(m=>m.id===id)||MODES[2];
