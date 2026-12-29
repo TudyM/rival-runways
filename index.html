@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Rival Runways</title>
-<meta name="description" content="A 3D dogfight game for two: take off from your island airfield, shoot down your friend, fly home to repair. Split screen or online.">
+<meta name="description" content="A 3D dogfight game for two: fly a propeller fighter with the mouse, take off from your island airfield, shoot down your friend, fly home to repair. Split screen or online.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="icon.svg">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -15,29 +16,37 @@
 
 <main id="menu"><div>
   <h1>Rival Runways</h1>
-  <p>Two islands, two airfields. Shoot the other pilot down five times. Badly hit or out of ammo? Fly home, land, and you're repaired.</p>
-  <div class="modes">
+  <p>Two islands, two airfields. Shoot the other pilot down five times. Badly hit, burning or out of ammo? Get home, land, and the ground crew fixes you up.</p>
+  <div id="load"><span id="loadT">Loading the world…</span><i><b id="loadBar"></b></i></div>
+  <div id="modes" hidden>
     <button id="bJoin" hidden><b>Join your friend</b><span id="joinNote">They are waiting in the air</span></button>
-    <button id="bSplit"><b>Split screen</b><span>Two players on this keyboard</span></button>
+    <button id="bBot"><b>Practice</b><span>You against a bot</span></button>
     <button id="bOnline"><b>Online</b><span id="onlineNote">You and a friend, each on your own screen</span></button>
-    <button id="bBot"><b>Practice</b><span>Fly alone against a bot</span></button>
+    <button id="bSplit"><b>Split screen</b><span>Two players on this computer</span></button>
   </div>
-  <div id="keys">
-    <div><h2>Blue pilot</h2><dl><dt>A D</dt><dd>turn</dd><dt>S W</dt><dd id="k1">nose up, down</dd><dt>E Q</dt><dd>throttle up, down</dd><dt>Space</dt><dd>fire</dd></dl></div>
-    <div><h2>Red pilot</h2><dl><dt>← →</dt><dd>turn</dd><dt>↓ ↑</dt><dd id="k2">nose up, down</dd><dt>. ,</dt><dd>throttle up, down</dd><dt>Enter</dt><dd>fire</dd></dl></div>
+  <div id="sets">
+    <label>Opponent<select id="sBot"></select></label>
+    <label>Time of day<select id="sTime"></select></label>
+    <label>Graphics<select id="sQual"></select></label>
+    <label>Mouse speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label>
+    <label class="c"><input type="checkbox" id="oMouse">Fly with the mouse</label>
+    <label class="c"><input type="checkbox" id="oFlip">Swap nose up and down</label>
   </div>
-  <label><input type="checkbox" id="flip">Swap nose up and nose down</label>
+  <details id="keys" open><summary>Controls</summary><div>
+    <section><h2>You, or Blue</h2><dl id="kBlue"></dl></section>
+    <section><h2>Red in split screen</h2><dl id="kRed"></dl></section>
+  </div></details>
 </div></main>
 
 <div id="score" hidden><span id="sB">0</span><span id="sR">0</span></div>
 <div id="feed" role="status" hidden></div>
-<div id="bar" hidden><button id="bMute">Sound on</button><button id="bMenu">Menu</button></div>
-<div id="invite" hidden><b>Send this link to your friend</b><div><input id="link" readonly aria-label="Invite link"><button id="bCopy">Copy link</button></div></div>
+<div id="bar" hidden><button id="bMute">Sound on</button><button id="bMenu">Pause</button></div>
+<div id="invite" hidden><b>Send this link to your friend</b><div><input id="link" readonly aria-label="Invite link"><button id="bCopy">Copy link</button></div><small>Press Esc to free the mouse</small></div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="tFire">Fire</button><button id="tUp">Faster</button><button id="tDn">Slower</button></div>
-<div id="end" hidden><h2 id="endT"></h2><div><button id="bAgain">Play again</button><button id="bQuit">Menu</button></div></div>
+<div id="pause" class="over" hidden><h2>Paused</h2><div><button id="bResume">Keep flying</button><button id="bLeave">Leave</button></div></div>
+<div id="end" class="over" hidden><h2 id="endT"></h2><div><button id="bAgain">Play again</button><button id="bQuit">Menu</button></div></div>
 
-<script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
-<script src="game.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
