@@ -39,6 +39,10 @@ export const PLANES={
       canopy:{z:[-1.75,.65],h:.58,w:.43,rails:[.02,.16],bubble:1},eye:[1.05,-.82],props:[],spin:0,gear:{x:1.5,z:.35,y:-.38},nose:{z:-2.7,y:-.4},tw:0,band:3.3,guns:{can:[],mg:[],nose:4}},tailAtt:.03})
 };
 /** The bomber is flown by the game, not by players. */
+/** Paint jobs, unlocked with medal points. c: colours (top, pattern, underside); x: extra decoration. */
+export const PAINTS={
+  standard:{name:'Squadron',at:0},shark:{name:'Shark mouth',at:4,x:'shark'},desert:{name:'Desert',at:9,paint:'camo',c:['#c2a06c','#8d6b41','#9db2c1'],x:'shark'},winter:{name:'Winter',at:15,paint:'camo',c:['#dde3e6','#94a3ab','#b4c1c9']},
+  night:{name:'Night fighter',at:24,paint:'camo',c:['#17191d','#24282e','#0e1012']},racer:{name:'Air racer',at:36,paint:'two',c:['#efe9dc','#efe9dc','#efe9dc'],x:'racer'},polished:{name:'Polished metal',at:48,paint:'metal',c:['#c9ccce','#c9ccce','#c9ccce']},gold:{name:'Gold',at:62,paint:'metal',c:['#e0ab3a','#e0ab3a','#e0ab3a']}};
 export const BOMBER={name:'Titan',look:{paint:'camo',colors:[['#59614f','#434a3f','#2c2f30'],['#575246','#413d36','#2b2b2c']],code:['BB','RB'],
   hull:[[-7.6,-.1,.05,.05,.05,2],[-7.3,-.08,.5,.5,.52,2],[-6.5,-.02,.92,.92,.98,2.05],[-5,0,1.12,1.18,1.2,2.2],[-2.5,0,1.16,1.24,1.26,2.3],[0,0,1.16,1.24,1.26,2.3],[2.5,.05,1.05,1.16,1.1,2.2],[5,.2,.78,.95,.82,2.1],[7.5,.42,.45,.62,.5,2],[9.4,.6,.22,.34,.28,2],[10,.64,.06,.1,.08,2]],
   wing:{span:14.6,chord:trap(4.6,1.7,.08),qz:lin(-1.6,-.4),y:lin(-.1,1.15),t:lin(.17,.11),camber:.025},tail:{span:4.6,chord:trap(2.2,1.2,.12),z:8.2,y:.9},fin:{span:2.3,chord:trap(2.4,1.5,.3),z:8.1,sweep:.4,twin:4.5},

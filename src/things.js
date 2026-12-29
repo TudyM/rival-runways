@@ -3,6 +3,7 @@ import * as T from 'three';
 import {V3,clamp,lerp,smooth,seeded,TEAM,rnd} from './util.js';
 import {GLASS} from './post.js';
 import {mesh} from './model.js';
+import {fuse} from './bake.js';
 import {ground,floorAt} from './terrain.js';
 const a=new V3(),b=new V3(),std=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...o});
 /** Something that can be shot. spheres: [x, y, z, radius] in its own axes. */
@@ -27,12 +28,6 @@ export function makeBalloon(kind=0){
   const g=new T.Group(),sh=balloonTex.geo||(balloonTex.geo=(()=>{const q=[];for(let i=0;i<=22;i++){const u=i/22,y=lerp(-7.4,6.8,u),r=u<.42?lerp(1.1,6.15,Math.sin(u/.42*Math.PI/2)):6.15*Math.sqrt(Math.max(1-((u-.42)/.58)**2,0));q.push(new T.Vector2(Math.max(r,.01),y))}return new T.LatheGeometry(q,40)})());
   const e=new T.Mesh(sh,std('#fff',{map:tx,roughness:.62,side:T.DoubleSide,metalness:kind===4?.55:0,emissive:C[0],emissiveIntensity:.10}));e.castShadow=true;g.add(e);const bk=new T.Mesh(new T.BoxGeometry(1.7,1.3,1.7),std('#7a5a33'));bk.position.y=-11;bk.castShadow=true;g.add(bk);for(const[x,z]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const r=new T.Mesh(new T.CylinderGeometry(.03,.03,3.4,4),std('#333'));r.position.set(x*.85,-9,z*.85);g.add(r)}return fuse(g)}
 
-/** Bakes many small parts into a few meshes, so a detailed ship costs little more to draw than a box. */
-function fuse(g,keep=[]){
-  g.updateMatrixWorld(true);const inv=g.matrixWorld.clone().invert(),sets={},gone=[];g.traverse(o=>{if(!o.isMesh||Array.isArray(o.material)||!o.material.isMeshStandardMaterial||o.material.map||keep.some(k=>{for(let q=o;q;q=q.parent)if(q===k)return true;return false}))return;const m=o.material,k=[m.roughness,m.metalness,m.side,o.layers.mask].join();(sets[k]=sets[k]||[]).push(o);gone.push(o)});
-  for(const k in sets){const P=[],N=[],C=[];for(const o of sets[k]){const q=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld)),c=o.material.color,p=q.attributes.position.array,n=q.attributes.normal.array;for(let i=0;i<p.length;i+=3){P.push(p[i],p[i+1],p[i+2]);N.push(n[i],n[i+1],n[i+2]);C.push(c.r,c.g,c.b)}}
-    const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(P,3));G.setAttribute('normal',new T.Float32BufferAttribute(N,3));G.setAttribute('color',new T.Float32BufferAttribute(C,3));const m=sets[k][0].material.clone();m.color.set('#fff');m.vertexColors=true;const o=new T.Mesh(G,m);o.castShadow=o.receiveShadow=true;o.layers.mask=sets[k][0].layers.mask;g.add(o)}
-  for(const o of gone)o.parent.remove(o);return g}
 /** Rails, lifeboats, portholes: what makes a ship read as a ship from the air. */
 function rig(add,box,cyl,L,W,H,from,to,boats){const wire=std('#c9cfd0',{metalness:.3,roughness:.5}),boat=std('#d9d4c4'),glass=std('#141c22',{roughness:.15,metalness:.4});for(const s of[-1,1]){for(const y of[.55,1.1])add(box(.07,.07,to-from),wire,s*W/2,H+y,(from+to)/2);for(let z=from;z<=to;z+=3.2)add(box(.09,1.15,.09),wire,s*W/2,H+.58,z);
     for(const z of boats){const b=add(new T.SphereGeometry(1,12,8,0,6.283,1.35,1.8),boat,s*(W/2-.5),H+3.4,z);b.scale.set(1.25,1.3,3.6);for(const k of[-2.2,2.2]){const d=add(cyl(.1,.1,3.4,6),wire,s*(W/2-1),H+3,z+k);d.rotation.z=s*-.35}}for(let z=from+4;z<to-2;z+=4)add(cyl(.28,.28,.12,10),glass,s*(W/2*1.0-.02),H-2.1,z).rotation.z=Math.PI/2}}

@@ -1,6 +1,6 @@
 /* The front page: choose a game, a plane and who you play with. Medals and bests live here too. */
 import {$,store,clamp,TEAM} from './util.js';
-import {PLANES,ORDER,BARS} from './planes.js';
+import {PLANES,ORDER,BARS,PAINTS} from './planes.js';
 import {MODES,modeOf,COURSES} from './modes.js';
 import {BOTS} from './config.js';
 import {TIMES,timeKey} from './atmos.js';
@@ -35,4 +35,5 @@ function sync(){
   if(!m.vs)pick.how='solo';for(const b of $('how').children){b.setAttribute('aria-pressed',b.dataset.k===pick.how);b.disabled=!m.vs&&b.dataset.k!=='solo';b.textContent={solo:m.vs&&!m.rival?'Against a bot':'Alone',split:'Split screen',online:'Online'}[b.dataset.k]}
   const bl=$('mBot');bl.hidden=!(m.vs&&pick.how==='solo');if(!bl.hidden){const s=$('sBot'),L=[...(m.rival?[['none','No opponent']]:[]),['easy','Easy bot'],['normal','Normal bot'],['ace','Ace bot']];s.textContent='';for(const[k,n]of L){const o=el('option','',n);o.value=k;s.append(o)}s.value=m.rival?pick.rival:pick.level;s.onchange=()=>{if(m.rival){pick.rival=s.value;store.set('rr-rival',s.value)}else{pick.level=s.value;store.set('rr-bot',s.value)}}}
   const p=PLANES[pick.plane];$('pName').textContent=p.name;$('pRole').textContent=p.role;$('pText').textContent=p.blurb;const S=$('pStats');S.textContent='';for(const[n,k]of BARS){const[v,t]=p.stats[k],d=el('div','bar'),i=el('i'),b=el('b');b.style.width=clamp(v,.06,1)*100+'%';i.append(b);d.append(el('span','',n),i,el('small','',t));S.append(d)}
+  const[,mp]=rankOf(),ps=$('sPaint');if(PAINTS[pick.paint].at>mp)pick.paint='standard';ps.textContent='';for(const[k,q]of Object.entries(PAINTS)){const o=el('option','',q.at>mp?`${q.name}, at ${q.at} medal points`:q.name);o.value=k;o.disabled=q.at>mp;ps.append(o)}ps.value=pick.paint;ps.onchange=()=>{pick.paint=ps.value;store.set('rr-paint',pick.paint);A.hangar()};
   $('pTwo').hidden=pick.how!=='split';$('qName').textContent=`Red flies the ${PLANES[pick.plane2].name}`;$('bFly').textContent=pick.how==='online'?'Invite a friend':'Fly';const[r,n,mx]=rankOf();$('rank').textContent=`${r}, ${n} of ${mx} medal points`;store.set('rr-mode',pick.mode);store.set('rr-variant',pick.variant)}

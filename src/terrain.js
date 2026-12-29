@@ -78,6 +78,8 @@ export function buildTerrain(scene,tex,quality){
   return{tD,tiles,select(cam){let budget=2;for(const t of tiles){const d=Math.hypot(cam.x-t.x,cam.z-t.z)-560,h=Math.max(d,cam.y*.6),want=h<reach[0]?0:h<reach[1]?1:h<reach[2]?2:h<reach[3]?3:4;let l=want;if(!t.g[l]){if(budget-->0)t.g[l]=make(t.ci,t.cj,l);else while(!t.g[l])l++}/* build a few tiles a frame; a coarser one stands in meanwhile */t.m.geometry=t.g[l];if(t.trees){t.trees.visible=Math.max(d,cam.y*.7)<treeR;t.trees.castShadow=d<150}}},
     trees(on){for(const t of tiles)if(t.trees)t.trees.layers.set(on?0:9)}}}
 
+/** Circles [x, z, radius] where no tree may stand. */
+export const clearings=[];
 function plantTrees(scene,tex,tiles,quality){
   const c=document.createElement('canvas');c.width=c.height=LN;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(tex.land.image,0,0);const mask=g.getImageData(0,0,LN,LN).data;
   const geo=new T.BufferGeometry(),P=[],UV=[],NO=[],IX=[],planes=quality>1?3:2;for(let k=0;k<planes;k++){const a=k*Math.PI/planes+.4,x=Math.cos(a)*.25,z=Math.sin(a)*.25,o=k*4;P.push(-x,0,-z,x,0,z,x,1,z,-x,1,-z);UV.push(0,0,1,0,1,1,0,1);for(let i=0;i<4;i++)NO.push(-Math.sin(a),0,Math.cos(a));IX.push(o,o+1,o+2,o,o+2,o+3)}
@@ -90,8 +92,8 @@ function plantTrees(scene,tex,tiles,quality){
       .replace('#include <lights_fragment_begin>',sunlit('rrShade(tW)'))};
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex.trees,alphaTest:.42,side:T.DoubleSide});depth.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float kind;').replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((uv.x*.98+.01+kind)*.25,uv.y);')};
   const r=seeded(91),step=[17,12.5,9.8,8.2][quality],o=new T.Object3D(),cl=new T.Color(),W=128*CELL;
-  for(const t of tiles){const list=[],x0=t.x-W/2,z0=t.z-W/2,n=Math.floor(W/step);
-    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=x0+(i+r())*step,z=z0+(j+r())*step,q=(clamp(Math.round((z+SIZE/2)/SIZE*LN),0,LN-1)*LN+clamp(Math.round((x+SIZE/2)/SIZE*LN),0,LN-1))*4,a=r(),b=r(),e=r();if(mask[q]/255*.95<a)continue;const h=ground(x,z);if(h<5)continue;list.push([x,h,z,b,e])}
+  for(const t of tiles){const near=clearings.filter(c=>Math.hypot(c[0]-t.x,c[1]-t.z)<c[2]+W);const list=[],x0=t.x-W/2,z0=t.z-W/2,n=Math.floor(W/step);
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=x0+(i+r())*step,z=z0+(j+r())*step,q=(clamp(Math.round((z+SIZE/2)/SIZE*LN),0,LN-1)*LN+clamp(Math.round((x+SIZE/2)/SIZE*LN),0,LN-1))*4,a=r(),b=r(),e=r();if(mask[q]/255*.95<a)continue;if(near.some(c=>(c[0]-x)**2+(c[1]-z)**2<c[2]**2))continue;const h=ground(x,z);if(h<5)continue;list.push([x,h,z,b,e])}
     if(!list.length)continue;const gg=geo.clone(),kind=new Float32Array(list.length),m=new T.InstancedMesh(gg,mat,list.length);
     list.forEach(([x,h,z,b,e],i)=>{const con=b<smooth(20,160,h)*.75+.2,s=con?lerp(15,27,e):lerp(18,27,e);kind[i]=con?(e<.5?0:1):(e<.5?2:3);o.position.set(x,h-.5,z);o.rotation.y=b*40;const wd=s*(1+.25*((b*77)%1));o.scale.set(wd,s,wd);o.updateMatrix();m.setMatrixAt(i,o.matrix);const k=(.8+.5*e)*lerp(.34,1,sunAt(x,z));m.setColorAt(i,cl.setRGB(k*(.95+b*.25),k*1.05,k*.9))});
     gg.setAttribute('kind',new T.InstancedBufferAttribute(kind,1));m.customDepthMaterial=depth;m.computeBoundingSphere();m.matrixAutoUpdate=false;m.receiveShadow=quality>1;t.trees=m;scene.add(m)}}

@@ -9,6 +9,7 @@ import {Target,makeGate,makeBalloon,makeShip,makeCarrier,makeZone,makeCrown,make
 import {makeModel,poseModel} from './model.js';
 import {Mode,AMB,PALE,GOOD,clock,lap,pts,faceOff,spawnFoe,hug,Dogfight,Duel} from './mode.js';
 import {MORE} from './missions.js';
+import {bridge} from './scenery.js';
 const a=new V3(),b=new V3();
 export{clock,lap};
 /* ═════════ learning ═════════ */
@@ -48,7 +49,7 @@ class Carrier extends Mode{
 const strait=z=>160*Math.sin(z/500);
 export const COURSES={
   strait:{name:'Strait sprint',par:74,start:[0,4300,150,0],g:[[0,3500,120],[0,2700,75],[20,2000,60],[strait(1500),1500,50],[strait(1000),1000,42],[strait(500),500,42],[strait(0),0,42],[strait(-500),-500,42],[strait(-1000),-1000,50],[strait(-1500),-1500,65],[0,-2200,80],[60,-3000,120],[400,-3900,220],[1300,-4400,330],[2300,-4200,360]]},
-  tour:{name:'Island tour',par:212,start:[1500,4300,320,.3],g:[[1200,3400,300],[1900,2300,190],[2900,2000,140],[4500,1900,170],[5000,900,230],[5500,-200,260],[5100,-1300,240],[4200,-1300,260],[3000,-1700,200],[1900,-1900,160],[900,-1500,130],[strait(-700),-700,90],[-200,200,90],[-700,1500,120],[-1800,1700,150],[-2800,1500,170],[-3900,1100,190],[-4600,200,260],[-4300,-900,220],[-3200,-1600,180],[-2000,-2000,150],[-700,-2100,110],[0,-1300,90],[strait(-300),-300,60],[60,900,70],[0,1900,90]]},
+  tour:{name:'Island tour',par:212,start:[1500,4300,320,.3],g:[[1200,3400,300],[1900,2300,190],[2900,2000,140],[4500,1900,170],[5000,900,230],[5500,-200,260],[5100,-1300,240],[4200,-1300,260],[3000,-1700,200],[1900,-1900,160],[900,-1500,130],[strait(-700),-700,70],[-120,200,58],[-700,1500,120],[-1800,1700,150],[-2800,1500,170],[-3900,1100,190],[-4600,200,260],[-4300,-900,220],[-3200,-1600,180],[-2000,-2000,150],[-700,-2100,110],[0,-1300,90],[strait(-300),-300,56],[60,900,70],[0,1900,90]]},
   ridge:{name:'Ridge runner',par:118,low:46,step:430,path:[[-300,2900],[-900,1950],[-1500,1250],[-2150,650],[-2900,250],[-3050,-450],[-2350,-800],[-1700,-300],[-1200,450],[-500,650],[200,250],[900,350],[1600,750],[2400,750],[2950,150],[2600,-600],[1800,-700],[1100,-300],[400,-900]]},
   corkscrew:{name:'Corkscrew',par:106,start:[0,3000,500,0],g:[[0,2200,500],[250,1500,640],[650,1000,820],[700,350,1000],[250,-150,1120],[-350,0,1000],[-450,600,820],[0,950,640],[500,700,460],[600,50,320],[150,-450,240],[-450,-350,330],[-500,300,520],[0,700,720],[450,250,900],[250,-600,820],[-100,-1400,560],[0,-2300,300]]}};
 const low={};
@@ -102,7 +103,7 @@ class Islands extends Mode{
   flip(z){this.g.beep(z.own<0?'tick':'step');if(z.own>=0)this.g.say(`${TEAM[z.own].name} holds ${z.name}`)}
   scores(){return this.pt.map(Math.floor)} status(p){const z=this.Z.find(z=>this.inZone(p,z));return z?[z.own===p.team?`${z.name} is yours`:`Capturing ${z.name}`,'']:[`First to ${this.goalPts}`,`You hold ${this.Z.filter(z=>z.own===p.team).length} of 5`]}
   marks(p){return this.Z.map(z=>({pos:a.set(z.x,z.y+90,z.z).clone(),label:z.name,color:z.own<0?PALE:TEAM[z.own].hex,small:Math.hypot(p.pos.x-z.x,p.pos.z-z.z)<560}))} prompt(p){const z=this.Z.find(z=>Math.hypot(p.pos.x-z.x,p.pos.z-z.z)<560);return z&&p.pos.y>z.y+620&&!p.dead?'Too high to capture. Come down':''}
-  bot(p){const T_=p.team;let m=1e9,q=null;for(const z of this.Z){if(z.own===T_&&Math.abs(z.c)>=1)continue;const d=Math.hypot(p.pos.x-z.x,p.pos.z-z.z)+((z.i*7+p.id*13)%5)*250;if(d<m){m=d;q=z}}if(!q)return{};const d=Math.hypot(p.pos.x-q.x,p.pos.z-q.z);if(d<520){const k=Math.atan2(p.pos.x-q.x,p.pos.z-q.z)+.7;return{goal:(p.bot.g=p.bot.g||new V3()).set(q.x+Math.sin(k)*330,q.y+300,q.z+Math.cos(k)*330),temper:650,avoid:true}}return{goal:(p.bot.g=p.bot.g||new V3()).set(q.x,q.y+300,q.z),temper:700,avoid:true}}
+  bot(p){const T_=p.team,here=this.Z.find(z=>this.inZone(p,z)),foe=p.target;if(here&&foe&&this.inZone(foe,here))return{temper:9e3,avoid:true};let m=1e9,q=null;for(const z of this.Z){if(z.own===T_&&Math.abs(z.c)>=1)continue;const d=Math.hypot(p.pos.x-z.x,p.pos.z-z.z)+((z.i*7+p.id*13)%5)*250;if(d<m){m=d;q=z}}if(!q)return{};const d=Math.hypot(p.pos.x-q.x,p.pos.z-q.z);if(d<520){const k=Math.atan2(p.pos.x-q.x,p.pos.z-q.z)+.7;return{goal:(p.bot.g=p.bot.g||new V3()).set(q.x+Math.sin(k)*330,q.y+300,q.z+Math.cos(k)*330),temper:330,avoid:true}}return{goal:(p.bot.g=p.bot.g||new V3()).set(q.x,q.y+300,q.z),temper:420,avoid:true}}
   share(){return this.g.host?[this.pt.map(v=>+v.toFixed(1)),this.Z.map(z=>[z.own,+z.c.toFixed(2)])]:0} hear(p,d){if(this.g.host||!Array.isArray(d)||!Array.isArray(d[1]))return;this.pt=[+d[0][0]||0,+d[0][1]||0];d[1].slice(0,5).forEach((q,i)=>{const z=this.Z[i];z.c=clamp(+q[1]||0,-1,1);if(z.own!==q[0]){z.own=q[0]===0||q[0]===1?q[0]:-1;this.flip(z)}})}
 }
 class Crown extends Mode{
@@ -189,12 +190,14 @@ class Supply extends Mode{
 /* ═════════ challenges ═════════ */
 class Stunt extends Mode{
   fight=false;time=120;
-  start(){Object.assign(this,{pts:0,mul:1,idle:0,roll:0,loop:0,inv:0,low:0});this.g.big('Show off','Low passes, rolls, loops, inverted flight')} place(p){p.airStart(0,320,2300,0,130)}
+  start(){Object.assign(this,{pts:0,mul:1,idle:0,roll:0,loop:0,inv:0,low:0});this.g.big('Show off','Rolls, loops, low passes. There is a bridge, too')} place(p){p.airStart(0,320,2300,0,130)}
   trick(n,v){const k=Math.round(v*this.mul);this.pts+=k;this.mul=Math.min(this.mul+.5,8);this.idle=0;this.g.big(n,`+${pts(k)}`);this.g.beep('pop',this.mul)}
   step(dt){const p=this.you();if(p.dead)return;const g=this.g;this.idle+=dt;if(this.idle>6)this.mul=Math.max(1,this.mul-dt*.8);
     this.roll+=p.wr*dt;if(Math.abs(p.wr)<.35)this.roll*=Math.exp(-dt*2.2);if(Math.abs(this.roll)>6.0){this.trick('Aileron roll',120);this.roll=0}
     this.loop+=p.wp*dt;if(Math.abs(p.wp)<.12)this.loop*=Math.exp(-dt*1.5);if(this.loop>5.9){this.trick('Loop',350);this.loop=0}
     if(p.u.y<-.75&&Math.abs(p.f.y)<.35){this.inv+=dt;if(this.inv>2){this.trick('Inverted',160);this.inv=0}}else this.inv=0;
+    if(Math.abs(p.r.y)>.86&&Math.abs(p.f.y)<.35){this.ke=(this.ke||0)+dt;if(this.ke>1.8){this.trick('Knife edge',180);this.ke=0}}else this.ke=0;
+    {const B=bridge,z=p.pos.z-B.z;if(this.bz!==undefined&&z*this.bz<0&&p.pos.x>B.t0&&p.pos.x<B.t1&&p.pos.y<B.y+60)this.trick(p.pos.y<B.y?'Under the bridge':'Through the cables',p.pos.y<B.y?600:900);this.bz=z}
     const h=p.height;if(h<22&&p.V>75&&!p.grounded){const q=dt*(24-h)*2.6*this.mul*(p.V/100);this.pts+=q;this.low+=dt;this.idle=Math.min(this.idle,3);this.lowNow=h;if(this.low>3){this.trick(h<9?'Wave top pass':'Low pass',h<9?300:150);this.low=0}}else{this.low=0;this.lowNow=0}
     if(this.t>this.time)this.finish({win:this.pts>4000,title:`${pts(this.pts)} points`,value:Math.round(this.pts),lines:['The crowd goes home happy']})}
   lost(){this.mul=1;this.pts=Math.max(0,this.pts-500)} status(){return[clock(this.time-this.t),`${pts(this.pts)}  ×${this.mul.toFixed(1)}`]} prompt(p){return this.lowNow?`${Math.round(this.lowNow)} m. Hold it there`:''}

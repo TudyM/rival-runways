@@ -2,7 +2,7 @@
    cockpit with live gauges. */
 import * as T from 'three';
 import {V3,clamp,lerp,smooth,seeded,TEAM} from './util.js';
-import {PLANES,BOMBER} from './planes.js';
+import {PLANES,BOMBER,PAINTS} from './planes.js';
 import {GLASS} from './post.js';
 
 /** Muzzle flash: a hot core with uneven spikes. */
@@ -27,7 +27,8 @@ function foil(W,s0,s1,c0,c1,side,ns=14){
 
 /* ───────── paint: a colour sheet, a bump sheet and a sheet of roughness (green) and metalness (blue) ───────── */
 let detail=1;export const setDetail=k=>{detail=k};
-function skins(L,team,type){
+function skins(L,team,type,paint){
+  const X_=PAINTS[paint]||PAINTS.standard;if(X_.c)L={...L,paint:X_.paint,colors:[X_.c,X_.c]};
   const r=seeded(team?77:31),K=detail,sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w*K;c.height=h*K;const g=c.getContext('2d');g.scale(K,K);return g},Z0=L.hull[0][0],Z1=L.hull[L.hull.length-1][0],LEN=Z1-Z0;
   const mark=team?'#b92d1e':'#1f5fbf',ringc='#ece5d6',metal=L.paint==='metal',[ca,cb,cu]=L.colors[team],ORMp='rgb(0,132,18)',ORMm='rgb(0,84,236)';
   const grime=(g,w,h,n,al)=>{for(let i=0;i<n;i++){g.fillStyle=r()<.6?`rgba(20,16,12,${r(al)})`:`rgba(255,245,225,${r(al*.7)})`;const s=r(46,3);g.beginPath();g.ellipse(r(w),r(h),s*r(2.5,.6),s*.5,r(3),0,7);g.fill()}};
@@ -48,6 +49,8 @@ function skins(L,team,type){
   both(g,m,(q,c)=>{if(L.booms)return;q.fillStyle=c(ringc);q.fillRect(X(bz-.05),0,.4*pm,1024);q.fillStyle=c(mark);q.fillRect(X(bz),0,.3*pm,1024)});
   const Q=[];for(let z=Z0+LEN*.1;z<Z1-.6;z+=LEN*.095)Q.push([X(z),0,X(z),1024]);for(const y of[150,262,400,512,624,762,874])Q.push([X(Z0+LEN*.1),y,X(Z0+LEN*.84),y]);for(const y of[190,834])Q.push([X(Z0+LEN*.1),y,X(Z0+LEN*.28),y]);lines(g,b,Q);
   if(!L.booms)for(const y of[275,749]){ring(g,m,X(bz-1.32),y,.52*pm,150);both(g,m,(q,c)=>{q.save();q.translate(X(bz-2.98),y);if(y>500)q.scale(-1,-1);q.fillStyle=c(ringc);q.scale(pm/226,1);q.font='900 172px "Saira Stencil One",Impact,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(L.code[team],0,0);q.restore()})}
+  if(X_.x==='shark'&&!L.booms){const a=X(Z0+LEN*(L.radial?.13:.075)),e=X(Z0+LEN*(L.radial?.27:.235));for(const s of[1,-1])both(g,m,(q,c)=>{q.save();q.translate(0,s>0?0:1024);q.scale(1,s);q.beginPath();q.moveTo(a,372);q.quadraticCurveTo((a+e)/2,338,e,292);q.quadraticCurveTo((a+e)/2+20,430,a,456);q.closePath();q.fillStyle=c('#8c1a14');q.fill();q.save();q.clip();q.fillStyle=c('#f4efe2');const n=8;for(let i=0;i<n;i++){const u=i/n,w=(e-a)/n,x=a+u*(e-a),t=lerp(372,300,u*u*.6+u*.4)-8,b=lerp(458,318,u*u);q.beginPath();q.moveTo(x,t);q.lineTo(x+w,t-6);q.lineTo(x+w*.5,t+lerp(44,22,u));q.fill();q.beginPath();q.moveTo(x,b+4);q.lineTo(x+w,b-8);q.lineTo(x+w*.5,b-lerp(42,18,u));q.fill()}q.restore();q.lineWidth=6;q.strokeStyle=c('#0d0d0e');q.stroke();q.fillStyle=c('#f4efe2');q.beginPath();q.ellipse(a+(e-a)*.62,262,17,20,0,0,7);q.fill();q.stroke();q.fillStyle=c('#0d0d0e');q.beginPath();q.ellipse(a+(e-a)*.58,266,8,10,0,0,7);q.fill();q.restore()})}
+  if(X_.x==='racer')both(g,m,(q,c)=>{for(const s of[1,-1]){q.save();q.translate(0,s>0?0:1024);q.scale(1,s);q.fillStyle=c(mark);q.beginPath();q.moveTo(0,196);q.lineTo(X(Z0+LEN*.42),196);q.lineTo(X(Z0+LEN*.52),318);q.lineTo(2048,318);q.lineTo(2048,372);q.lineTo(X(Z0+LEN*.47),372);q.lineTo(X(Z0+LEN*.37),250);q.lineTo(0,250);q.fill();q.fillStyle=c('#1b1d20');q.fillRect(0,268,X(Z0+LEN*.35),14);q.restore()}});
   if(L.stacks||L.radial){const z=L.stacks?L.stacks[0]:-1.6;for(const y of[212,812]){const q=g.createLinearGradient(X(z),0,X(z+4),0);q.addColorStop(0,'rgba(18,14,12,.8)');q.addColorStop(.35,'rgba(24,18,15,.42)');q.addColorStop(1,'rgba(40,32,26,0)');g.fillStyle=q;g.filter=`blur(${7*K}px)`;g.beginPath();g.moveTo(X(z),y-12);g.lineTo(X(z+4.1),y-46);g.lineTo(X(z+4.1),y+50);g.lineTo(X(z),y+14);g.fill();g.filter='none'}}
   grime(g,2048,1024,metal?160:420,metal?.06:.10);g.fillStyle='rgba(20,15,10,.24)';g.filter=`blur(${18*K}px)`;g.fillRect(X(Z0+LEN*.12),480,LEN*.38*pm,64);g.filter='none';
   g.font='600 15px "Saira Semi Condensed",sans-serif';g.fillStyle=metal?'rgba(20,20,20,.7)':'rgba(240,235,220,.6)';for(let i=0;i<26;i++)g.fillText(['NO STEP','OIL 72 L','LIFT HERE','FUEL 100','JACK','GROUND'][i%6],X(lerp(Z0+1,Z1-1.4,r())),[250,300,720,770][i%4]+r(40,-40));
@@ -56,9 +59,10 @@ function skins(L,team,type){
   const w=sheet(2048,1024),wb=sheet(2048,1024),wm=sheet(2048,1024);flatBump(wb,2048,1024);base(w,wm,1024,1024,0,1024);if(metal)base(w,wm,1024,1024,1024,1024);else{w.fillStyle=cu;w.fillRect(1024,0,1024,1024);wm.fillStyle=ORMp;wm.fillRect(1024,0,1024,1024)}if(L.paint==='two'){w.fillStyle=cb;w.fillRect(0,0,1024,1024)}
   const guns=[...L.guns.can,...L.guns.mg];for(const o of[0,1024]){const M=[];for(const s of[.12,.24,.36,.5,.55,.68,.82,.92])M.push([o+s*1024,0,o+s*1024,1024]);for(const y of[130,330,560,770])M.push([o+60,y,o+990,y]);lines(w,wb,M);if(!metal)both(w,wm,(q,c)=>{q.fillStyle=c('#d9b233');q.fillRect(o+420,0,540,14)});
     w.fillStyle='#1d1d1d';for(const s of guns)w.fillRect(o+s*1024-7,2,14,30);const q=w.createLinearGradient(0,20,0,420);q.addColorStop(0,'rgba(15,12,10,.7)');q.addColorStop(1,'rgba(15,12,10,0)');w.fillStyle=q;w.filter=`blur(${6*K}px)`;for(const s of guns)w.fillRect(o+s*1024-9,18,18,400);w.filter='none'}
+  if(X_.x==='racer')both(w,wm,(q,c)=>{for(const o of[0,1024]){q.fillStyle=c(mark);q.beginPath();q.moveTo(o+200,0);q.lineTo(o+440,0);q.lineTo(o+300,1024);q.lineTo(o+60,1024);q.fill();for(let i=0;i<4;i++)for(let j=0;j<16;j++)if((i+j)%2){q.fillStyle=c('#1b1d20');q.fillRect(o+900+i*31,j*64,31,64)}}});
   const Wc=L.wing.chord(.7),ry=.60/Wc*1024,rx=.60/L.wing.span*1024;ring(w,wm,.70*1024,470,rx,ry);ring(w,wm,1024+.72*1024,470,rx*.9,ry*.9);if(metal)both(w,wm,(q,c)=>{for(const o of[0,1024]){q.fillStyle=c(mark);q.fillRect(o+880,0,34,1024);q.fillStyle=c('#1c1e21');q.fillRect(o+920,0,14,1024)}});
   grime(w,2048,1024,metal?160:420,metal?.05:.09);w.strokeStyle='rgba(120,20,15,.7)';w.setLineDash([22,14]);w.lineWidth=5;w.strokeRect(150,350,230,380);w.setLineDash([]);if(!metal){w.fillStyle='rgba(176,180,180,.8)';wm.fillStyle='rgba(0,90,230,.8)';for(let i=0;i<240;i++){const e=r(330,60),y=r()<.5?r(18):r(1000),a=r(9,2),h=r(6,2);w.fillRect(e,y,a,h);wm.fillRect(e,y,a,h)}}
-  const p=sheet(512,512),pb=sheet(512,512),pmm=sheet(512,512);flatBump(pb,512,512);base(p,pmm,512,512,0,512);if(L.paint==='two'){p.fillStyle=cb;p.fillRect(0,0,512,512)}lines(p,pb,[[80,0,80,512],[170,0,170,512],[336,0,336,512],[426,0,426,512],[0,330,512,330]]);if(metal)both(p,pmm,(q,c)=>{q.fillStyle=c(mark);q.fillRect(150,0,70,512);q.fillRect(406,0,70,512)});grime(p,512,512,90,metal?.05:.1);
+  const p=sheet(512,512),pb=sheet(512,512),pmm=sheet(512,512);flatBump(pb,512,512);base(p,pmm,512,512,0,512);if(L.paint==='two'){p.fillStyle=cb;p.fillRect(0,0,512,512)}lines(p,pb,[[80,0,80,512],[170,0,170,512],[336,0,336,512],[426,0,426,512],[0,330,512,330]]);if(metal)both(p,pmm,(q,c)=>{q.fillStyle=c(mark);q.fillRect(150,0,70,512);q.fillRect(406,0,70,512)});if(X_.x==='racer')both(p,pmm,(q,c)=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2){q.fillStyle=c(mark);q.fillRect(i*64,j*64,64,64)}});grime(p,512,512,90,metal?.05:.1);
   const tx=(q,srgb)=>{const t=new T.CanvasTexture(q.canvas);if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=16;return t};
   const std=(c,bm,o)=>{const t=tx(o);return new T.MeshStandardMaterial({map:tx(c,true),bumpMap:tx(bm),bumpScale:metal?1:1.4,roughness:1,metalness:1,roughnessMap:t,metalnessMap:t,envMapIntensity:metal?1.25:1})};
   return{hull:std(g,b,m),wing:std(w,wb,wm),tail:std(p,pb,pmm),mark:new T.MeshStandardMaterial({color:mark,roughness:.3,metalness:.1}),plain:new T.MeshStandardMaterial({color:metal?ca:L.paint==='two'?cb:ca,roughness:metal?.34:.5,metalness:metal?.9:.1})}}
@@ -71,14 +75,16 @@ function discTexture(n){const c=document.createElement('canvas');c.width=c.heigh
 export function glow(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.25,'rgba(255,220,150,.8)');q.addColorStop(1,'rgba(255,140,40,0)');g.fillStyle=q;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)}
 
 const skinCache={},geoCache={};
-export function makeModel(type,team){
-  const spec=type==='bomber'?BOMBER:PLANES[type],L=spec.look,m=shared||(shared=M()),K=skinCache[type+team]||(skinCache[type+team]=skins(L,team,type)),g=new T.Group(),body=new T.Group();g.add(body);
+export function makeModel(type,team,paint='standard'){
+  const spec=type==='bomber'?BOMBER:PLANES[type],L=spec.look,m=shared||(shared=M()),sk=type+team+paint+detail,K=skinCache[sk]||(skinCache[sk]=skins(L,team,type,paint)),g=new T.Group(),body=new T.Group();g.add(body);
   let gi=0;const G=f=>geoCache[type+'|'+gi]||(geoCache[type+'|'+gi]=f());
   const add=(f,mt,x=0,y=0,z=0,p=body)=>{gi++;const o=new T.Mesh(typeof f==='function'?G(f):f,mt);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;if(mt.transparent){o.layers.set(GLASS);o.castShadow=o.receiveShadow=false}p.add(o);return o};
   const cyl=(a,b,h,n=12)=>()=>new T.CylinderGeometry(a,b,h,n),box=(x,y,z)=>()=>new T.BoxGeometry(x,y,z),HULL=L.hull,big=type==='bomber';
   const parts={wings:[],ail:[],flap:[],elev:[],rud:[],lid:null},props=[],[ey,ez]=L.eye;
   { // the skin over the cockpit is its own piece, hidden from the pilot's seat
     const both=()=>{const k=type+'hull';if(!geoCache[k]){const a=loft(HULL,big?70:90,45),l=a.clone(),A=[],B=[],p=a.attributes.position,ix=a.index.array;for(let i=0;i<ix.length;i+=3){let z=0,y=0;for(let q=0;q<3;q++){z+=p.getZ(ix[i+q])/3;y+=p.getY(ix[i+q])/3}(z>ez-.82&&z<ez+.95&&y>ey-.9?B:A).push(ix[i],ix[i+1],ix[i+2])}a.setIndex(A);l.setIndex(B);geoCache[k]=[a,l]}return geoCache[k]};const[a,l]=both();add(a,K.hull);parts.lid=add(l,K.hull)}
+  // close the front end, so that no daylight shows behind the spinner
+  if(!L.jet)for(const[x,h]of L.booms?[[-L.booms.x,L.booms.hull],[L.booms.x,L.booms.hull]]:[[0,HULL]]){const q=curve(h,h[0][0]+.03),d=add(()=>new T.CircleGeometry(1,28).rotateY(Math.PI),m.dark,x,q[1],h[0][0]+.03);d.scale.set(q[2],q[3],1)}
   if(L.booms)for(const s of[-1,1])add(()=>loft(L.booms.hull,70,33),K.hull,s*L.booms.x,0,0);
   const W=L.wing,Tl=L.tail,ty=Tl.y,TAIL={span:Tl.span,chord:Tl.chord,qz:s=>Tl.z+s*.16*(Tl.flat?0:1),y:()=>ty,t:()=>.09},F=L.fin,FIN={span:F.span,chord:F.chord,qz:s=>F.z+s*F.sweep,y:()=>0,t:()=>.09};
   for(const s of[1,-1]){const wg=new T.Group();body.add(wg);parts.wings.push(wg);const n=W.kink?30:22;
@@ -103,7 +109,7 @@ export function makeModel(type,team){
   const PR=[...L.props];if(L.radial)radial(L.radial.r,L.radial.z[0],L.radial.z[1],0,0,L.radial.n);
   if(L.nacelles)for(const s of[-1,1])for(const[x,y,z,r]of L.nacelles){add(()=>{const q=new T.LatheGeometry([[r*.95,1.1],[r*1.0,1.6],[r*.8,3],[r*.35,4.3],[.02,4.8]].map(([a,b])=>new T.Vector2(a,b)),28);q.rotateX(Math.PI/2);return q},K.plain,s*x,y,z);radial(r,z,z+1.2,s*x,y,9);PR.push({x:s*x,y,z:z-.12,r:1.85,n:3})}
   // propellers
-  for(const P of PR){const prop=new T.Group();prop.position.set(P.x,P.y,P.z);body.add(prop);const R=L.spin,sp=add(()=>{const q=new T.LatheGeometry([[0,2],[.18,1.95],[.44,1.69],[.69,1.23],[.88,.67],[.985,.15],[1,-.15],[.92,-.25]].map(([a,b])=>new T.Vector2(a*R,b*R)),30);q.rotateX(-Math.PI/2);return q},K.mark,0,0,0,prop);
+  for(const P of PR){const prop=new T.Group();prop.position.set(P.x,P.y,P.z);body.add(prop);const R=L.spin,sp=add(()=>{const q=new T.LatheGeometry([[0,2],[.18,1.95],[.44,1.69],[.69,1.23],[.88,.67],[.985,.15],[1,-.15],[.92,-.25]].reverse().map(([a,b])=>new T.Vector2(a*R,b*R)),30);q.rotateX(-Math.PI/2);return q},K.mark,0,0,0,prop);
     const blades=new T.Group();prop.add(blades);const bg=()=>mesh(18,13,(i,j)=>{const r=lerp(R*.75,P.r,i),ch=P.r*.185*Math.sin(Math.PI*clamp(.16+i*.80))**.7+.02,tw=lerp(1.05,.32,Math.sqrt(i))*(P.rev?-1:1),a=j*Math.PI*2,x=Math.cos(a)*ch/2,y=Math.sin(a)*ch*.075*(1.6-i);return[x*Math.cos(tw)-y*Math.sin(tw),r,x*Math.sin(tw)+y*Math.cos(tw)]});
     for(let i=0;i<P.n;i++){const h=new T.Group();h.rotation.z=i*Math.PI*2/P.n;blades.add(h);add(bg,m.dark,0,0,0,h);const t=add(box(.1,.1,.035),m.tip,0,P.r-.06,.03,h);t.rotation.y=-.3}
     const dt=shared['d'+P.n]||(shared['d'+P.n]=discTexture(P.n)),disc=add(()=>new T.CircleGeometry(P.r*1.02,40),new T.MeshBasicMaterial({map:dt,transparent:true,depthWrite:false,side:T.DoubleSide,opacity:.9}),0,0,-.02,prop);disc.renderOrder=7;props.push({blades,disc,dir:P.rev?-1:1})}

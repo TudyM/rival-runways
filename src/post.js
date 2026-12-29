@@ -14,7 +14,7 @@ export function makeRenderer(canvas){
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=A.exposure;r.autoClear=false;r.info.autoReset=false;return r}
 const VS='varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH=`uniform sampler2D tDepth;uniform vec4 rect;uniform mat4 invP,camW;uniform vec2 nf;
-  float lin(float d){return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}float dz(vec2 q){return lin(texture2D(tDepth,rect.xy+clamp(q,.0005,.9995)*rect.zw).r);}
+  float lin(float d){return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}float dz(vec2 q){return lin(textureLod(tDepth,rect.xy+clamp(q,.0005,.9995)*rect.zw,0.).r);}
   vec3 vray(vec2 q){vec4 p=invP*vec4(q*2.-1.,1.,1.);p.xyz/=p.w;return p.xyz/-p.z;}`;
 export class Pipeline{
   constructor(r,quality,tex){
@@ -36,15 +36,15 @@ export class Pipeline{
         float f=1.-min(o/12.*2.6,.86);gl_FragColor=vec4(mix(f,1.,smoothstep(1400.,3500.,z)));}`});
     this.mMix=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{...D(),tC:{value:this.cl.texture},tA:{value:this.ao.texture},hr:{value:new T.Vector2()}},vertexShader:VS,
       fragmentShader:DEPTH+`varying vec2 u;uniform sampler2D tC,tA;uniform vec2 hr;void main(){float z=dz(u);vec2 g=rect.xy+u*rect.zw;vec2 p=g*hr-.5,f=fract(p),b=floor(p)+.5;vec4 c=vec4(0.);float a=0.,w=0.;
-        for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){vec2 q=(b+vec2(i,j))/hr;vec2 lo=rect.xy+.5/hr,hi=rect.xy+rect.zw-.5/hr;q=clamp(q,lo,hi);float d=lin(texture2D(tDepth,q).r);vec2 e=vec2(i,j)-f;float k=exp(-dot(e,e)*.75)/(1e-3+abs(d-z)/z);c+=texture2D(tC,q)*k;a+=texture2D(tA,q).r*k;w+=k;}
+        for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){vec2 q=(b+vec2(i,j))/hr;vec2 lo=rect.xy+.5/hr,hi=rect.xy+rect.zw-.5/hr;q=clamp(q,lo,hi);float d=lin(textureLod(tDepth,q,0.).r);vec2 e=vec2(i,j)-f;float k=exp(-dot(e,e)*.75)/(1e-3+abs(d-z)/z);c+=textureLod(tC,q,0.)*k;a+=textureLod(tA,q,0.).r*k;w+=k;}
         c/=w;a/=w;gl_FragColor=vec4(c.rgb,1.-a*(1.-c.a));}`});
-    this.mCopy=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:this.main.texture}},vertexShader:VS,fragmentShader:'varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}'});
+    this.mCopy=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:this.main.texture}},vertexShader:VS,fragmentShader:'varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=textureLod(t,u,0.);}'});
     const self=this;class Copy extends Pass{constructor(){super();this.needsSwap=false}render(r,w,read){r.setRenderTarget(read);self.quad(self.mCopy)}}
     const c=this.composer=new EffectComposer(r,new T.WebGLRenderTarget(4,4,HF));c.addPass(new Copy());if(quality>0)c.addPass(new UnrealBloomPass(new T.Vector2(4,4),.20,.6,1.1));
     this.grade=new ShaderPass({uniforms:{tDiffuse:{value:null},s0:{value:new T.Vector3(-9,0,0)},s1:{value:new T.Vector3(-9,0,0)},b0:{value:new T.Vector4(.5,.5,0,1)},b1:{value:new T.Vector4(.5,.5,0,1)},r0:{value:new T.Vector4(0,0,1,1)},r1:{value:new T.Vector4(0,0,1,1)},split:{value:new T.Vector2(2,2)},time:this.time,asp:{value:1}},vertexShader:VS,
       fragmentShader:`varying vec2 u;uniform sampler2D tDiffuse;uniform vec3 s0,s1;uniform vec4 b0,b1,r0,r1;uniform vec2 split;uniform float time,asp;
-        void main(){vec3 c=texture2D(tDiffuse,u).rgb;bool b=split.y>1.?u.y<.5:u.x>split.x;vec3 s=b?s1:s0;vec4 bl=b?b1:b0,rc=b?r1:r0;if(bl.z>.01){vec2 v=(u-bl.xy)*vec2(bl.w,1.);float d2=dot(v,v);vec2 st=(bl.xy-u)*bl.z*smoothstep(.035,.55,d2)*.085;float jt=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 m=vec3(0.);for(int i=0;i<9;i++)m+=min(texture2D(tDiffuse,clamp(u+st*((float(i)+jt)/9.),rc.xy+.001,rc.zw-.001)).rgb,24.);c=m/9.;}
-        ${quality>1?`if(s.z>.01){vec2 d=(s.xy-u)/34.;vec2 p=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 g=vec3(0.);float w=1.;for(int i=0;i<34;i++){vec3 q=texture2D(tDiffuse,p).rgb;g+=min(max(q-1.05,0.),6.)*w;w*=.955;p+=d;}
+        void main(){vec3 c=textureLod(tDiffuse,u,0.).rgb;bool b=split.y>1.?u.y<.5:u.x>split.x;vec3 s=b?s1:s0;vec4 bl=b?b1:b0,rc=b?r1:r0;if(bl.z>.01){vec2 v=(u-bl.xy)*vec2(bl.w,1.);float d2=dot(v,v);vec2 st=(bl.xy-u)*bl.z*smoothstep(.035,.55,d2)*.085;float jt=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 m=vec3(0.);for(int i=0;i<9;i++)m+=min(textureLod(tDiffuse,clamp(u+st*((float(i)+jt)/9.),rc.xy+.001,rc.zw-.001),0.).rgb,24.);c=m/9.;}
+        ${quality>1?`if(s.z>.01){vec2 d=(s.xy-u)/34.;vec2 p=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 g=vec3(0.);float w=1.;for(int i=0;i<34;i++){vec3 q=textureLod(tDiffuse,p,0.).rgb;g+=min(max(q-1.05,0.),6.)*w;w*=.955;p+=d;}
           float fall=exp(-length((u-s.xy)*vec2(asp,1.))*1.5);c+=g/34.*s.z*fall*${(A.shafts*1.5).toFixed(3)};}`:''}
         float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.16),0.);c=mix(c,c*c/(l+.0001)*.9+c*.1,.10);
         float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453)-.5;c*=1.+n*.035;gl_FragColor=vec4(c,1.);}`});

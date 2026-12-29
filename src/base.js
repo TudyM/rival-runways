@@ -3,6 +3,7 @@ import * as T from 'three';
 import {V3,seeded,TEAM} from './util.js';
 import {RULES} from './config.js';
 import {timeKey} from './atmos.js';
+import {fuse} from './bake.js';
 export const solids=[],spinners=[],turrets=[[],[]];
 const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;return t};
 let S;const night=timeKey==='night';
@@ -46,7 +47,7 @@ export function makeBase(scene,tex,team,model){
   const crates=new T.InstancedMesh(box(1.4,1.1,1.1),wood,40);for(let i=0;i<40;i++){o.position.set(104+r(12,-6),.55+(i%3)*1.1,150+r(16,-8));o.rotation.y=r(.4,-.2);o.updateMatrix();crates.setMatrixAt(i,o.matrix)}crates.castShadow=crates.receiveShadow=true;b.add(crates);
   const truck=(x,z,a,c)=>{const t=new T.Group();t.position.set(x,0,z);t.rotation.y=a;b.add(t);add(box(2.3,.4,6.6),dark,0,.95,0,t);add(box(2.2,1.5,1.7),olive,0,1.9,-1.6,t);add(box(2.05,.6,.05),std({color:'#26373d',roughness:.1}),0,2.25,-2.46,t);add(box(2,1,1.5),olive,0,1.55,-2.9,t);const k=add(c?cyl(1.15,1.15,4,14):box(2.3,1.7,4),c?tan:olive,0,2.15,1.3,t);if(c)k.rotation.x=Math.PI/2;for(const q of[-2.7,1,2.2])for(const e of[-1,1]){const w=add(cyl(.48,.48,.32,14),dark,e*1.05,.48,q,t);w.rotation.z=Math.PI/2}};truck(70,-96,.3,false);truck(76,146,1.9,true);truck(-70,-66,2.6,false);truck(86,-30,.05,true);
   // parked aircraft
-  [[82,18,-1.2],[84,-14,-1.25],[-84,-4,1.3]].forEach(([x,z,a],i)=>{const c=model(i),at=c.look.nose?.03:.17;c.pit.visible=false;c.disc&&(c.disc.visible=false);c.props.forEach(q=>q.disc.visible=false);if(c.flame)c.flame.visible=c.flame.ring.visible=false;c.g.position.set(x,2.36,z);c.g.rotation.set(at,a,0,'YXZ');b.add(c.g);solid(x,z,9,4,9)});
+  [[82,18,-1.2],[84,-14,-1.25],[-84,-4,1.3]].forEach(([x,z,a],i)=>{const c=model(i),at=c.look.nose?.03:.17;c.pit.visible=false;c.disc&&(c.disc.visible=false);c.props.forEach(q=>q.disc.visible=false);if(c.flame)c.flame.visible=c.flame.ring.visible=false;c.g.position.set(x,2.36,z);c.g.rotation.set(at,a,0,'YXZ');fuse(c.g);b.add(c.g);solid(x,z,9,4,9)});
   // approach lights, and a turning beacon on the tower
   if(timeKey!=='day'){const L=new T.InstancedMesh(lg,new T.MeshBasicMaterial({color:new T.Color(5,3.2,1.4)}),40);for(let i=0;i<40;i++){o.position.set(((i%5)-2)*3.4,1.4,(i<20?1:-1)*(405+Math.floor((i%20)/5)*26));o.rotation.set(0,0,0);o.updateMatrix();L.setMatrixAt(i,o.matrix)}b.add(L);const bc=new T.Group();bc.position.set(104,28.2,-128);b.add(bc);spinners.push([bc,1.6]);for(const[a,c]of[[0,[.9,1.1,1]],[Math.PI,[.2,1.1,.4]]]){const m=new T.Mesh(new T.ConeGeometry(9,150,20,1,true).translate(0,-75,0).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'varying float z;void main(){z=-position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying float z;void main(){gl_FragColor=vec4(vec3(${c.map(v=>v.toFixed(2)).join(',')})*.10*pow(max(1.-abs(z)/150.,0.),2.),1.);}`}));m.rotation.y=a;m.layers.set(3);m.renderOrder=6;bc.add(m)}}
   // windsock and flag
@@ -54,4 +55,5 @@ export function makeBase(scene,tex,team,model){
   // sandbagged anti-aircraft guns
   for(const[x,z]of[[-62,-400],[62,-400],[-70,330],[78,340]]){const ring=new T.InstancedMesh(new T.CapsuleGeometry(.34,.75,3,8),sand,72);let q=0;for(let l=0;l<3;l++)for(let k=0;k<24;k++){const a=(k+l*.5)/24*6.283;o.position.set(x+Math.cos(a)*4.4,.28+l*.5,z+Math.sin(a)*4.4);o.rotation.set(Math.PI/2,0,a,'YXZ');o.rotation.set(0,-a,0);o.rotateX(Math.PI/2);o.updateMatrix();ring.setMatrixAt(q++,o.matrix)}ring.castShadow=ring.receiveShadow=true;b.add(ring);
     const g=new T.Group();g.position.set(x,1.7,z);b.add(g);add(cyl(.5,1.3,1.6,10),steel,x,.8,z);add(box(1.5,.9,1.4),olive,0,0,.2,g);add(box(2.6,1.6,.12),olive,0,.3,-.8,g);for(const k of[-.42,.42]){const c=add(cyl(.06,.1,3.6,10),dark,k,.2,-2.4,g);c.rotation.x=Math.PI/2;const f=add(cyl(.17,.09,.4,10),dark,k,.2,-4.2,g);f.rotation.x=-Math.PI/2}turrets[team].push({g,pos:new V3(s*x,RULES.padY+2,s*RULES.baseZ+s*z),flip:s<0})}
+  const moving=[...spinners.map(q=>q[0]),...turrets[team].map(t=>t.g)];for(const t of turrets[team])fuse(t.g);fuse(b,moving);
 }

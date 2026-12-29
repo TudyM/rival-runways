@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {$,V3,Q,clamp,lerp,smooth,rnd,ease,jit,store,calm,coarse,UP,TEAM} from './util.js';
 import {RULES,GUNS,BOTS} from './config.js';
-import {PLANES,ORDER,BARS} from './planes.js';
+import {PLANES,ORDER,BARS,PAINTS} from './planes.js';
 import {makeSky,SUN,TIMES,timeKey,A} from './atmos.js';
 import {loadAssets} from './assets.js';
 import {buildTerrain,buildSea,buildGrass,ground,floorAt,decks} from './terrain.js';
@@ -13,6 +13,7 @@ import {makeRenderer,Pipeline,GLASS} from './post.js';
 import {Plane,step as flyStep,think} from './flight.js';
 import {Effects,Streaks} from './fx.js';
 import {Guns} from './weapons.js';
+import {planScenery,buildScenery,bridge} from './scenery.js';
 import {Weather} from './weather.js';
 import {Sound} from './audio.js';
 import {hud,drawHud,keyName} from './hud.js';
@@ -24,9 +25,9 @@ import {initMenu,showMenu,medals,award,rankOf} from './menu.js';
 const quality=clamp(+store.get('rr-quality',coarse?'0':'2')|0,0,3);
 const load=k=>{try{return JSON.parse(store.get('rr-'+k,'null'))}catch{return null}},save=(k,v)=>store.set('rr-'+k,JSON.stringify(v));
 /* ───────── state ───────── */
-const pick={mode:store.get('rr-mode','dogfight'),variant:store.get('rr-variant','strait'),plane:PLANES[store.get('rr-plane')]?store.get('rr-plane'):'kestrel',plane2:PLANES[store.get('rr-plane2')]?store.get('rr-plane2'):'javelin',how:'solo',rival:store.get('rr-rival','none'),level:BOTS[store.get('rr-bot')]?store.get('rr-bot'):'normal'};
+const pick={mode:store.get('rr-mode','dogfight'),variant:store.get('rr-variant','strait'),plane:PLANES[store.get('rr-plane')]?store.get('rr-plane'):'kestrel',plane2:PLANES[store.get('rr-plane2')]?store.get('rr-plane2'):'javelin',how:'solo',paint:PAINTS[store.get('rr-paint')]?store.get('rr-paint'):'standard',rival:store.get('rr-rival','none'),level:BOTS[store.get('rr-bot')]?store.get('rr-bot'):'normal'};
 let planes=[],views=[],feedT=0,bumpT=0,seenT=0,flakT=0,time=0,locked=false,noLock=false,mode=null,queue=[],extraSolids=[],things=[];
-let weather,scene,renderer,pipe,sun,land,sea,grass,puffs,fx,guns,streaks,pitScene,pitSun,basesOn=true;const sound=new Sound(),pool={};
+let town,weather,scene,renderer,pipe,sun,land,sea,grass,puffs,fx,guns,streaks,pitScene,pitSun,basesOn=true;const sound=new Sound(),pool={};
 const a=new V3(),b=new V3(),q0=new Q();
 const game={on:false,how:'',over:false,paused:false,waiting:false};
 /** What the modes see. */
@@ -37,14 +38,14 @@ const g={
   add(o){scene.add(o);things.push(o);return o},addTarget(t){g.targets.push(t);return t},removeTarget(t){t.gone=t.dead=true;g.targets=g.targets.filter(q=>q!==t);const o=t.obj||(t.m&&t.m.g);if(o)scene.remove(o)},
   deck(d){decks.push(d);return d},solid(s){extraSolids.push(s)},later(s,f){queue.push([s,f])},
   say(t){$('feed').textContent=t;$('feed').hidden=false;feedT=3.4},big(t,s=''){g.shout={t:String(t),s,k:0}},float(p,t,c){g.floats.push({p:new V3().copy(p),t,c,k:0})},beep(k,n){sound.beep(k,n)},
-  addPlane(team,type,o={}){const p=new Plane(team,type);p.lane=o.lane||0;p.name=o.name||'';if(o.ai){p.bot={t:rnd(9),brk:0,burst:0,side:1};p.auto=true;p.level=BOTS[o.level||'normal']}if(o.rival)p.rival=true;p.model=getModel(type,team,o.own);planes.push(p);return p},
+  addPlane(team,type,o={}){const p=new Plane(team,type);p.lane=o.lane||0;p.name=o.name||'';if(o.ai){p.bot={t:rnd(9),brk:0,burst:0,side:1};p.auto=true;p.level=BOTS[o.level||'normal']}if(o.rival)p.rival=true;p.paint=o.paint||'standard';p.model=getModel(type,team,o.own,p.paint);planes.push(p);return p},
   removePlane(p){putModel(p);planes=planes.filter(q=>q!==p)},
   keyName(p,k){return keyName(views.find(w=>w.p===p)||views[0],k)},remove(o){scene.remove(o);things=things.filter(q=>q!==o)},capture(f){snaps.push(f)},nose(p,c){c.position.copy(p.pos).addScaledVector(p.f,5).addScaledVector(p.u,.6);c.up.copy(p.u);c.lookAt(a.copy(c.position).addScaledVector(p.f,100));c.updateProjectionMatrix();c.updateMatrixWorld();c.matrixWorldInverse.copy(c.matrixWorld).invert()},
   reaim(p){const w=views.find(w=>w.p===p);if(w)resetAim(w)},damage,strike,onHit,kill,finish,
   pop(t){popTarget(t)}
 };
 const key=()=>pick.mode+(modeOf(pick.mode).variants?'-'+pick.variant:'');
-function getModel(type,team,own){const fine=own&&quality>1?2:1,k=type+team+fine,L=pool[k]||(pool[k]=[]);let m=L.find(m=>!m.busy);if(!m){setDetail(fine);m=makeModel(type,team);setDetail(1);L.push(m)}m.busy=true;if(m.g.parent!==scene)scene.add(m.g);return m}
+function getModel(type,team,own,paint='standard'){const fine=own&&quality>1?2:1,k=type+team+fine+paint,L=pool[k]||(pool[k]=[]);let m=L.find(m=>!m.busy);if(!m){setDetail(fine);m=makeModel(type,team,paint);setDetail(1);L.push(m)}m.busy=true;if(m.g.parent!==scene)scene.add(m.g);return m}
 function putModel(p){if(p.model){p.model.busy=false;p.model.g.visible=false;scene.remove(p.model.g);p.model=null}}
 
 /* ───────── damage and losses ───────── */
@@ -87,9 +88,9 @@ const newView=p=>({p,cam:new T.PerspectiveCamera(62,1,1,60000),mode:'chase',aim:
 function clear(){for(const p of planes)putModel(p);planes=[];for(const o of things)scene.remove(o);things=[];for(const t of g.targets){const o=t.obj||(t.m&&t.m.g);if(o)scene.remove(o)}g.targets=[];g.floats=[];g.shout=null;decks.length=2;extraSolids=[];queue=[];guns&&guns.clear();fx&&fx.clear()}
 function begin(){ // builds the chosen mode from scratch
   clear();const def=modeOf(pick.mode),solo=game.how==='solo',mk=(team,type,o)=>g.addPlane(team,type,{...o,own:true});game.over=false;seenT=0;
-  const me=mk(game.how==='online'?net.seat:0,pick.plane);let other=null;
+  const me=mk(game.how==='online'?net.seat:0,pick.plane,{paint:pick.paint});let other=null;
   if(game.how==='split')other=mk(1,pick.plane2);
-  else if(game.how==='online'){other=g.addPlane(1-net.seat,net.g&&PLANES[net.g.ty]?net.g.ty:'kestrel',{});other.remote=true;other.gone=!net.up;if(!net.up)other.dead=1}
+  else if(game.how==='online'){other=g.addPlane(1-net.seat,net.g&&PLANES[net.g.ty]?net.g.ty:'kestrel',{paint:net.g&&PAINTS[net.g.pa]?net.g.pa:'standard'});other.remote=true;other.gone=!net.up;if(!net.up)other.dead=1}
   else if(def.vs&&(!def.rival||pick.rival!=='none')){const lv=def.rival?pick.rival:pick.level;other=g.addPlane(1,ORDER[Math.floor(rnd(ORDER.length-.01))],{ai:true,level:lv,rival:true})}
   planes.sort((x,y)=>x.team-y.team);const old=views;views=(game.how==='split'?planes:[me]).map(newView);views.forEach((w,i)=>{if(old[i]&&!old[i].menu)w.mode=old[i].mode});views.forEach(setScheme);
   mode=game.waiting?new Free(g):new def.make(g);basesOn=mode.bases;mode.start();for(const p of [...planes])if(!p.remote){p.auto=!!p.bot||(coarse&&game.how!=='split');mode.place(p)}views.forEach(resetAim);showScore();sound.music(mode.fight?'fight':'calm')}
@@ -100,7 +101,7 @@ function start(how){
   for(const id of['menu','end','pause','feed'])$(id).hidden=true;$('bar').hidden=false;$('touch').hidden=!coarse||how==='split';$('tX').hidden=!mode.special;document.activeElement&&document.activeElement.blur();resize();grab()}
 function toMenu(){
   if(game.how==='online')dropNet();Object.assign(game,{on:false,over:false,how:'',paused:false,waiting:false});if(document.pointerLockElement)document.exitPointerLock();mode=null;clear();basesOn=true;hangar();for(const id of['score','bar','end','touch','feed','invite','pause'])$(id).hidden=true;showMenu();sound.music('menu');resize()}
-function hangar(){for(const p of planes)putModel(p);planes=[];const p=g.addPlane(0,pick.plane,{own:true});p.spawn(false);p.pos.x=0;views=[newView(p)];views[0].menu=true}
+function hangar(){for(const p of planes)putModel(p);planes=[];const p=g.addPlane(0,pick.plane,{own:true,paint:pick.paint});p.spawn(false);p.pos.x=0;views=[newView(p)];views[0].menu=true}
 function pause(on){if(!game.on||game.over)return;game.paused=on&&game.how!=='online';$('pause').hidden=!on;keys.clear();btn.fire=btn.zoom=false;if(on&&document.pointerLockElement)document.exitPointerLock();if(!on)grab()}
 const mouseView=()=>game.on&&!game.over?views.find(w=>w.scheme==='mouse'):null;
 function grab(){if(!mouseView()||noLock||coarse)return false;try{const r=$('hud').requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch{noLock=true}return true}
@@ -157,7 +158,7 @@ function dress(p,dt){
 const eye=new V3(),dir=new V3(),up=new V3(),mtx=new T.Matrix4();
 function camera(w,dt){
   const p=w.p,c=w.cam;c.near=1;
-  if(w.menu){const t=calm?.75:time*.05+.75,R=p.type==='rhino'||p.type==='comet'?16.5:14.2;c.position.set(p.pos.x+Math.sin(t)*R,p.pos.y+1.1+Math.sin(time*.1)*.7,p.pos.z-Math.cos(t)*R);c.up.set(0,1,0);a.copy(p.pos).add(b.set(0,.1,0));if(innerWidth>820)a.add(b.set(-Math.cos(t)*-3.4,-.1,Math.sin(t)*3.4));c.lookAt(a);c.fov=46;return}
+  if(w.menu){const t=calm?.75:time*.05+.75,R=(p.type==='rhino'||p.type==='comet'?16:13.6)*clamp(1640/innerWidth,1,1.45);c.position.set(p.pos.x+Math.sin(t)*R,p.pos.y+1.1+Math.sin(time*.1)*.7,p.pos.z-Math.cos(t)*R);c.up.set(0,1,0);a.copy(p.pos).add(b.set(0,.1,0));if(innerWidth>900)a.add(b.set(Math.cos(t)*.5,-.1,Math.sin(t)*.5));c.lookAt(a);c.fov=46;return}
   if(!dt)return;const near=p.dead?0:clamp(1-p.height/45)*clamp((p.V-55)/70),acc=(p.V-w.V0)/Math.max(dt,.001);w.V0=p.V;w.acc+=(clamp(acc,-25,25)-w.acc)*ease(2.5,dt);w.kick*=Math.exp(-dt*5);
   const z=w.zoomed?1:0,sp=clamp((p.V-55)/150),fv=lerp(w.mode==='pit'?72:lerp(58,80,Math.pow(sp,.8))+near*5+(p.boost?4:0)-w.kick*5,24,z);w.fov+=(fv-w.fov)*ease(z?12:5,dt);c.fov=w.fov;w.blur=p.dead||z?0:clamp(sp*.75+near*.55+(p.boost?.15:0),0,1.3);
   if(p.dead){w.blur=0;w.d.lerp(a.set(Math.sin(time*.25),-.22,Math.cos(time*.25)),ease(1.2,dt)).normalize();eye.copy(p.pos).addScaledVector(w.d,-46);eye.y=Math.max(eye.y,floorAt(eye.x,eye.z)+4);c.position.lerp(eye,ease(3.5,dt));c.up.set(0,1,0);c.lookAt(p.pos);w.first=true;return}
@@ -191,7 +192,7 @@ function draw(dt){
     c.layers.set(0);pipe.sun(i,c,px,py,pw,ph);pipe.speed(i,c,p,w.blur||0,px,py,pw,ph)});
   const u=pipe.grade.uniforms;u.split.value.set(views.length>1&&R[1][0]?.5:2,views.length>1&&!R[1][0]?1.5:0);pipe.finish(dt)}
 function render(dt){
-  sea.time.value=time;pipe.time.value=time;for(const[o,s]of spinners)o.rotation.y+=s*dt;for(const p of planes)dress(p,dt);if(!game.paused)fx.step(dt);weather.step(dt,views[0].cam.position,!game.paused);for(const p of planes)if(p.flash>0&&!p.dead&&(timeKey==='night'||timeKey==='storm'))weather.light(a.copy(p.pos).addScaledVector(p.f,7),.10);
+  sea.time.value=time;town.tick(time,views[0].cam.position);pipe.time.value=time;for(const[o,s]of spinners)o.rotation.y+=s*dt;for(const p of planes)dress(p,dt);if(!game.paused)fx.step(dt);weather.step(dt,views[0].cam.position,!game.paused);for(const p of planes)if(p.flash>0&&!p.dead&&(timeKey==='night'||timeKey==='storm'))weather.light(a.copy(p.pos).addScaledVector(p.f,7),.10);
   for(const w of views)camera(w,dt);sound.ears=game.on?views.map(w=>({pos:w.cam.position,right:a.set(1,0,0).applyQuaternion(w.cam.quaternion).clone(),p:w.p,vel:w.p.vel,inside:w.mode==='pit'})):[];sound.update(planes,game.on&&!game.paused,dt);
   if(feedT>0&&(feedT-=dt)<=0)$('feed').hidden=true;for(const f of g.floats)f.k+=dt;g.floats=g.floats.filter(f=>f.k<1.6);if(g.shout&&(g.shout.k+=dt)>2.6)g.shout=null;
   if(snaps.length){const w=views[0],k0=w.cam,md=w.mode,m=w.p.model;w.cam=new T.PerspectiveCamera(34,1,1,60000);g.nose(w.p,w.cam);w.mode='chase';m.g.visible=false;const bl=w.blur;w.blur=0;draw(0);w.blur=bl;m.g.visible=!w.p.dead;const c=document.createElement('canvas');c.width=400;c.height=225;const G=$('gl'),k=Math.max(400/G.width,225/G.height);c.getContext('2d').drawImage(G,200-G.width*k/2,112-G.height*k/2,G.width*k,G.height*k);const u=c.toDataURL('image/jpeg',.82);for(const f of snaps)f(u);snaps=[];w.cam=k0;w.mode=md}draw(dt);hud.begin();if(game.on){showScore();const R=rects();views.forEach((w,i)=>drawHud(w,R[i],game,g,mode));if(views.length>1)hud.split(R[1])}}
@@ -203,7 +204,7 @@ setInterval(()=>{ // keep flying online while the window is hidden or covered an
   const t=performance.now();if(game.how!=='online'||t-prev<400)return;if(document.hidden)keys.clear();const s=Math.min(t-prev,2000)/1000;prev=t;for(let i=0;i<Math.round(s*60)&&game.on;i++)step(1/60)},500);
 
 /* ───────── start up ───────── */
-initNet({start:()=>start('online'),toMenu,say:g.say,reset:resetMatch,damage,lost,over:()=>game.over,mode:()=>mode,planes:()=>planes,pick,known:t=>!!PLANES[t],retype(p,ty){putModel(p);p.type=ty;p.spec=PLANES[ty];p.model=getModel(ty,p.team)}});
+initNet({start:()=>start('online'),toMenu,say:g.say,reset:resetMatch,damage,lost,over:()=>game.over,mode:()=>mode,planes:()=>planes,pick,known:t=>!!PLANES[t],retype(p,ty,pa){putModel(p);p.type=ty;p.spec=PLANES[ty];p.paint=PAINTS[pa]?pa:'standard';p.model=getModel(ty,p.team,false,p.paint)}});
 initInput({on:()=>game.on,blocked:()=>!$('pause').hidden||!$('end').hidden,mouseView,unlocked:()=>noLock,grab,action,mute:()=>mute(),escape:()=>{if(!$('end').hidden)toMenu();else pause($('pause').hidden)}});
 const mute=()=>{$('bMute').textContent=sound.toggle()?'Sound on':'Sound off'};
 initMenu({pick,quality,opt,sound,fly(how){if(!scene)return;if(how==='online'){if(joinCode()){history.replaceState(null,'',location.pathname+location.search);$('bJoin').hidden=true}store.set('rr-mode',pick.mode);connect(true)}else start(how)},hangar(){if(scene&&!game.on)hangar()},schemes:()=>views.forEach(setScheme)});
@@ -214,12 +215,14 @@ $('bJoin').hidden=!joinCode();addEventListener('hashchange',()=>{if(!game.on)$('
 async function boot(){
   const fail=t=>{$('load').innerHTML=`<p>${t}</p>`};
   try{renderer=makeRenderer($('gl'))}catch(e){fail('This browser has no 3D graphics (WebGL). Turn on hardware acceleration in its settings, or try another browser.');throw e}
+  // if this graphics card cannot build the fancy shaders, drop to Medium by itself instead of showing a black screen
+  renderer.debug.onShaderError=(gl,pr,vs,fs)=>{console.error(gl.getProgramInfoLog(pr),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));if(quality>1&&store.get('rr-fell')!=='1'){store.set('rr-fell','1');store.set('rr-quality','1');location.reload()}};
   let tex;try{[tex]=await Promise.all([loadAssets(f=>{$('loadBar').style.width=f*100+'%'}),Promise.race([Promise.all(['900 40px "Saira Stencil One"','600 20px "Saira Semi Condensed"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})])}catch(e){fail('The game files could not load. Check your connection and reload the page.');throw e}
   $('loadT').textContent='Building the islands…';await new Promise(r=>setTimeout(r,30));
   const s=new T.Scene();initClouds();sun=makeSky(renderer,s);sun.castShadow=true;sun.shadow.mapSize.setScalar([1024,2048,2048,4096][quality]);sun.shadow.bias=-.0003;sun.shadow.normalBias=.045;Object.assign(sun.shadow.camera,{near:5,far:1200});sun.layers.enableAll();
-  land=buildTerrain(s,tex,quality);sea=buildSea(s,tex,land.tD);grass=buildGrass(s,tex,quality);puffs=quality<2?buildPuffs(s,tex,quality):null;if(puffs)puffs.mesh.layers.set(GLASS);
+  planScenery();land=buildTerrain(s,tex,quality);sea=buildSea(s,tex,land.tD);grass=buildGrass(s,tex,quality);puffs=quality<2?buildPuffs(s,tex,quality):null;if(puffs)puffs.mesh.layers.set(GLASS);
   $('loadT').textContent='Rolling out the aircraft…';await new Promise(r=>setTimeout(r,20));const parked=[['kestrel','rhino','sparrow'],['javelin','sparrow','kestrel']];for(const t of[0,1])makeBase(s,tex,t,i=>makeModel(parked[t][i],t));
-  fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);streaks=new Streaks(s);weather=fx.weather=new Weather(s,renderer,sound,quality);sound.wet=weather.storm;hud.init(tex);pitScene=new T.Scene();pitScene.environment=s.environment;pitScene.environmentIntensity=A.env*.8;pitScene.fog=s.fog;pitSun=new T.DirectionalLight(sun.color,A.power);pitSun.castShadow=true;pitSun.shadow.mapSize.setScalar(1024);Object.assign(pitSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:5,far:60});pitSun.shadow.normalBias=.01;pitSun.shadow.bias=-.0006;pitSun.layers.enableAll();pitScene.add(pitSun,pitSun.target);
+  town=buildScenery(s);fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);streaks=new Streaks(s);weather=fx.weather=new Weather(s,renderer,sound,quality);sound.wet=weather.storm;hud.init(tex);pitScene=new T.Scene();pitScene.environment=s.environment;pitScene.environmentIntensity=A.env*.8;pitScene.fog=s.fog;pitSun=new T.DirectionalLight(sun.color,A.power);pitSun.castShadow=true;pitSun.shadow.mapSize.setScalar(1024);Object.assign(pitSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:5,far:60});pitSun.shadow.normalBias=.01;pitSun.shadow.bias=-.0006;pitSun.layers.enableAll();pitScene.add(pitSun,pitSun.target);
   scene=s;pipe=new Pipeline(renderer,quality,tex);toMenu();render(.016);$('load').hidden=true;$('modes').hidden=false;requestAnimationFrame(t=>{prev=t;requestAnimationFrame(frame)});window.rivalRunways.ready=true}
-window.rivalRunways={RULES,game,g,net,opt,pick,tick,step,render,start,toMenu,turnAim,ground,keys,kill,MODES,get mode(){return mode},get planes(){return planes},get views(){return views},get scale(){return scale},get fx(){return fx},get info(){return renderer.info},get pipe(){return pipe}};
+window.rivalRunways={bridge,RULES,game,g,net,opt,pick,tick,step,render,start,toMenu,turnAim,ground,keys,kill,MODES,get mode(){return mode},get planes(){return planes},get views(){return views},get scale(){return scale},get fx(){return fx},get info(){return renderer.info},get pipe(){return pipe}};
 boot()
