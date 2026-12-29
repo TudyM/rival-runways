@@ -61,7 +61,9 @@ const floorAt=(x,z)=>Math.max(0,ground(x,z));
 const padOf=(x,z)=>Math.abs(x)<TUNE.padX?(Math.abs(z-TUNE.baseZ)<TUNE.padZ?0:Math.abs(z+TUNE.baseZ)<TUNE.padZ?1:-1):-1;
 
 /* ───────── Scene ───────── */
-const renderer=new T.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
+let renderer;
+try{renderer=new T.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'})}
+catch(e){$('menu').firstElementChild.innerHTML='<h1>Rival Runways</h1><p>This browser has no 3D graphics (WebGL). Turn on hardware acceleration in its settings, or try another browser.</p>';throw e}
 renderer.outputEncoding=T.sRGBEncoding;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setScissorTest(true);
 const scene=new T.Scene(),HAZE=col('#f2cfae');scene.fog=new T.Fog(HAZE,1500,8200);
 const SUN=new V3(-.62,.42,-.3).normalize();
@@ -387,7 +389,9 @@ function netStep(dt){
 function sendMe(p,dt){net.send-=dt;if(net.send>0)return;net.send=.04;const c=net.conn;if(!c||!c.open)return;const r=(v,k)=>Math.round(v*k)/k;
   c.send({n:++net.n,m:net.m,p:p.pos.toArray().map(v=>r(v,100)),q:p.q.toArray().map(v=>r(v,1e4)),v:r(p.v,10),th:r(p.thr,100),h:Math.ceil(p.hp),d:p.deaths,x:p.dealt,k:p.dead?1:0,w:p.how||'',g:p.grounded?1:0,f:p.inp.fire&&p.ammo>0&&!p.grounded&&!p.dead?1:0})}
 function seatPlanes(){planes=[new Plane(0),new Plane(1)];const r=planes[1-net.seat];r.remote=r.gone=true;r.dead=1;views=[newView(planes[net.seat])]}
-setInterval(()=>{if(document.hidden&&game.mode==='online'){keys.clear();for(let i=0;i<60&&game.on;i++)step(1/60)}},1000); // keep flying while the tab is in the background
+setInterval(()=>{ // keep flying online while the window is hidden or covered and the browser stops drawing
+  const now=performance.now();if(game.mode!=='online'||now-prev<400)return;if(document.hidden)keys.clear();
+  const n=Math.round(Math.min(now-prev,2000)/1000*60);prev=now;for(let i=0;i<n&&game.on;i++)step(1/60)},500);
 function resetMatch(m){net.m=m;game.over=false;$('end').hidden=true;for(const p of planes){p.deaths=0;if(!p.remote)p.spawn()}showScore()}
 
 /* ───────── Game state ───────── */
@@ -504,7 +508,7 @@ function render(dt){
     if(game.on)drawHud(w,r)});
   if(views.length>1){hx.fillStyle='#fff8ec';const r=R[1];r[0]?hx.fillRect(r[0]-1.5,0,3,Hh):hx.fillRect(0,r[1]-1.5,W,3)}}
 let prev=0,slow=0,frames=0;
-function frame(now){requestAnimationFrame(frame);const real=Math.min((now-prev)/1000||0,.25);prev=now;const dt=Math.min(real,.05);
+function frame(now){requestAnimationFrame(frame);const real=clamp((now-prev)/1000||0,0,.25);prev=now;const dt=Math.min(real,.1);
   const n=Math.ceil(dt/.0175)||1;for(let i=0;i<n;i++)step(dt/n);render(dt);
   frames++;if(real>.028)slow++;if(frames>=90){if(slow>55&&quality>.5){quality-=.17;resize()}frames=slow=0}} // drop resolution on slow machines
 resize();menuScene();requestAnimationFrame(t=>{prev=t;requestAnimationFrame(frame)});
