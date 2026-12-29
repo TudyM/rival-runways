@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rival Runways</title>
+<meta name="description" content="A 3D dogfight game for two: take off from your island airfield, shoot down your friend, fly home to repair. Split screen or online.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.svg">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+
+<main id="menu"><div>
+  <h1>Rival Runways</h1>
+  <p>Two islands, two airfields. Shoot the other pilot down five times. Badly hit or out of ammo? Fly home, land, and you're repaired.</p>
+  <div class="modes">
+    <button id="bJoin" hidden><b>Join your friend</b><span id="joinNote">They are waiting in the air</span></button>
+    <button id="bSplit"><b>Split screen</b><span>Two players on this keyboard</span></button>
+    <button id="bOnline"><b>Online</b><span id="onlineNote">You and a friend, each on your own screen</span></button>
+    <button id="bBot"><b>Practice</b><span>Fly alone against a bot</span></button>
+  </div>
+  <div id="keys">
+    <div><h2>Blue pilot</h2><dl><dt>A D</dt><dd>turn</dd><dt>S W</dt><dd id="k1">nose up, down</dd><dt>E Q</dt><dd>throttle up, down</dd><dt>Space</dt><dd>fire</dd></dl></div>
+    <div><h2>Red pilot</h2><dl><dt>← →</dt><dd>turn</dd><dt>↓ ↑</dt><dd id="k2">nose up, down</dd><dt>. ,</dt><dd>throttle up, down</dd><dt>Enter</dt><dd>fire</dd></dl></div>
+  </div>
+  <label><input type="checkbox" id="flip">Swap nose up and nose down</label>
+</div></main>
+
+<div id="score" hidden><span id="sB">0</span><span id="sR">0</span></div>
+<div id="feed" role="status" hidden></div>
+<div id="bar" hidden><button id="bMute">Sound on</button><button id="bMenu">Menu</button></div>
+<div id="invite" hidden><b>Send this link to your friend</b><div><input id="link" readonly aria-label="Invite link"><button id="bCopy">Copy link</button></div></div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="tFire">Fire</button><button id="tUp">Faster</button><button id="tDn">Slower</button></div>
+<div id="end" hidden><h2 id="endT"></h2><div><button id="bAgain">Play again</button><button id="bQuit">Menu</button></div></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/peerjs.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
