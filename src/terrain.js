@@ -69,7 +69,7 @@ export function buildTerrain(scene,tex,quality,renderer){
     const m=new T.Mesh(make(ci,cj,3),mat);m.receiveShadow=true;m.matrixAutoUpdate=false;const t={m,ci,cj,g:[,,,m.geometry],x:(ci+.5)*C*CELL-SIZE/2,z:(cj+.5)*C*CELL-SIZE/2,trees:null};scene.add(m);tiles.push(t)}
   plantTrees(scene,tex,tiles,quality,renderer);
   const reach=[[900,2200,4600],[1300,3000,6000],[1700,3800,7500],[2600,5600,10000]][quality],treeR=[1700,2900,4300,6800][quality];
-  return{tD,select(cam){for(const t of tiles){const d=Math.hypot(cam.x-t.x,cam.z-t.z)-560,h=Math.max(d,cam.y*.6),l=h<reach[0]?0:h<reach[1]?1:h<reach[2]?2:3;if(!t.g[l])t.g[l]=make(t.ci,t.cj,l);t.m.geometry=t.g[l];if(t.trees){t.trees.visible=Math.max(d,cam.y*.7)<treeR;t.trees.castShadow=d<150}}}}}
+  return{tD,select(cam){let budget=2;for(const t of tiles){const d=Math.hypot(cam.x-t.x,cam.z-t.z)-560,h=Math.max(d,cam.y*.6),want=h<reach[0]?0:h<reach[1]?1:h<reach[2]?2:3;let l=want;if(!t.g[l]){if(budget-->0)t.g[l]=make(t.ci,t.cj,l);else while(!t.g[l])l++}/* build a few tiles a frame; a coarser one stands in meanwhile */t.m.geometry=t.g[l];if(t.trees){t.trees.visible=Math.max(d,cam.y*.7)<treeR;t.trees.castShadow=d<150}}}}}
 
 function plantTrees(scene,tex,tiles,quality){
   const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(tex.land.image,0,0);const mask=g.getImageData(0,0,N,N).data;
