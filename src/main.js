@@ -196,9 +196,11 @@ function render(dt){
   for(const w of views)camera(w,dt);sound.ears=game.on?views.map(w=>({pos:w.cam.position,right:a.set(1,0,0).applyQuaternion(w.cam.quaternion).clone(),p:w.p,vel:w.p.vel,inside:w.mode==='pit'})):[];sound.update(planes,game.on&&!game.paused,dt);
   if(feedT>0&&(feedT-=dt)<=0)$('feed').hidden=true;for(const f of g.floats)f.k+=dt;g.floats=g.floats.filter(f=>f.k<1.6);if(g.shout&&(g.shout.k+=dt)>2.6)g.shout=null;
   if(snaps.length){const w=views[0],k0=w.cam,md=w.mode,m=w.p.model;w.cam=new T.PerspectiveCamera(34,1,1,60000);g.nose(w.p,w.cam);w.mode='chase';m.g.visible=false;const bl=w.blur;w.blur=0;draw(0);w.blur=bl;m.g.visible=!w.p.dead;const c=document.createElement('canvas');c.width=400;c.height=225;const G=$('gl'),k=Math.max(400/G.width,225/G.height);c.getContext('2d').drawImage(G,200-G.width*k/2,112-G.height*k/2,G.width*k,G.height*k);const u=c.toDataURL('image/jpeg',.82);for(const f of snaps)f(u);snaps=[];w.cam=k0;w.mode=md}draw(dt);hud.begin();if(game.on){showScore();const R=rects();views.forEach((w,i)=>drawHud(w,R[i],game,g,mode));if(views.length>1)hud.split(R[1])}}
-let snaps=[];let slowmo=0;let prev=0,slow=0,frames=0,warned=false;
+let snaps=[];let judged=false,seenF=0,lateF=0;let slowmo=0;let prev=0,slow=0,frames=0,warned=false;
 function tick(dt){if(!scene)return;if(slowmo>0){slowmo-=dt;if(game.how==='solo'&&!calm)dt*=lerp(1,.32,smooth(0,.25,slowmo))}const n=Math.max(1,Math.ceil(dt*90));if(!game.paused)for(let i=0;i<n;i++)step(dt/n)}
 function frame(t){requestAnimationFrame(frame);const real=clamp((t-prev)/1000||0,0,.25);prev=t;const dt=Math.min(real,.1);tick(dt);render(dt);
+  // first visit: if the hangar already crawls on High, Medium is the better start
+  if(!judged&&!game.on&&!document.hidden&&document.hasFocus()){seenF++;if(seenF>90)lateF+=real;if(seenF===210){judged=true;if(lateF/120>.034&&quality>1&&store.get('rr-quality')===null&&store.get('rr-fell')!=='1'){store.set('rr-fell','1');store.set('rr-quality','1');location.reload()}}}
   frames++;if(real>.0235)slow++;if(frames>=75){if(slow>45&&!document.hidden){if(scale>.55){scale=Math.max(.5,scale-.14);resize()}else if(quality&&!warned&&game.on){warned=true;g.say('Running slowly. Try a lower graphics setting in the menu')}}frames=slow=0}}
 setInterval(()=>{ // keep flying online while the window is hidden or covered and the browser stops drawing
   const t=performance.now();if(game.how!=='online'||t-prev<400)return;if(document.hidden)keys.clear();const s=Math.min(t-prev,2000)/1000;prev=t;for(let i=0;i<Math.round(s*60)&&game.on;i++)step(1/60)},500);

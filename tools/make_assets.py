@@ -21,11 +21,13 @@ def worley(n,k,m=2):
 def normal(h,s):
     dx=(np.roll(h,-1,1)-np.roll(h,1,1))*s; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*s
     l=1/np.sqrt(dx*dx+dy*dy+1); return np.stack([-dx*l,-dy*l,l],-1)*.5+.5   # x right, y down the image (= +z in the world)
-def save(name,a,q=86): Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).save(OUT+name,quality=q)
+UNUSED={'rock.jpg','rock_n.jpg','sand.jpg','grass_n.jpg'} # replaced by the photo scans; still computed so that everything after them stays the same
+def save(name,a,q=86):
+    if name not in UNUSED: Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).save(OUT+name,quality=q)
 def ramp(t,stops):
     xs=[s[0] for s in stops]; return np.stack([np.interp(t,xs,[s[1][c]/255 for s in stops]) for c in range(3)],-1)
 
-# ───────── terrain: 1024² heights over 12.8 km, carved by droplet erosion ─────────
+# ───────── terrain: 2048² heights over 12.8 km, carved by droplet erosion ─────────
 N=2048; SIZE=12800; CELL=SIZE/N; BASEZ=2600; PADY=16
 @njit(cache=True)
 def erode(h,drops,seed):
