@@ -3,7 +3,8 @@ import * as T from 'three';
 import {V3,rnd,jit,smooth,lerp,UP} from './util.js';
 import {SKY,A} from './atmos.js';
 import {floorAt,ground} from './terrain.js';
-const MAX=2600;
+import {GLASS} from './post.js';
+const MAX=3400;
 export class Effects{
   constructor(scene,tex,sound){
     this.scene=scene;this.sound=sound;this.p=[];this.wrecks=[];this.lights=[];
@@ -17,7 +18,8 @@ export class Effects{
         void main(){vec4 t=texture2D(map,u);float al=t.a*k.a;if(al<.003)discard;vec2 n=t.xy*2.-1.;float s=sin(e.y),q=cos(e.y);n=mat2(q,s,-s,q)*n;vec3 sv=(viewMatrix*vec4(rrSun,0.)).xyz,uv=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
         vec3 N=vec3(n,sqrt(max(1.-dot(n,n),0.)));float d=max(dot(N,sv)*.75+.25,0.);vec3 lit=k.rgb*(vec3(${A.sun.map(x=>x.toFixed(3)).join(',')})*d*${(A.power*.36).toFixed(2)}+vec3(${A.cloudDark.join(',')})*(.45+.35*dot(N,uv)));
         vec3 c=mix(lit,k.rgb*(.5+1.5*t.z*t.a),e.x);vec3 v=normalize(ray);c=mix(c,rrHaze(v),rrFog(cameraPosition.y,ray));gl_FragColor=vec4(c*al,al*(1.-e.x*.75));}`});
-    const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=6;scene.add(o);this.mesh=o}
+    const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=6;o.layers.set(GLASS);scene.add(o);this.mesh=o}
+  clear(){this.p=[];for(const w of this.wrecks)this.scene.remove(w.o);this.wrecks=[]}
   /** opt: size, grow, life, color [r,g,b], alpha, glow (0 smoke … 1 fire), grav, drag */
   puff(pos,vel,o){if(this.p.length>=MAX)this.p.shift();const c=o.color||[.5,.5,.5];this.p.push({x:pos.x,y:pos.y,z:pos.z,vx:vel.x,vy:vel.y,vz:vel.z,s:o.size,g:o.grow??2,l:o.life,t:0,c,al:o.alpha??.8,w:o.glow||0,gr:o.grav||0,dr:o.drag??1,f:Math.floor(rnd(4)),ro:rnd(6.28),rv:rnd(.5,-.5)})}
   step(dt){
@@ -36,9 +38,16 @@ export class Effects{
   dust(p,k=1){for(let i=0;i<5*k;i++)this.puff(p,new V3(rnd(3,-3),rnd(7,2)*k,rnd(3,-3)),{size:rnd(1,.4)*k,grow:3.2,life:rnd(1.6,.7),color:[.42,.33,.22],alpha:.6})}
   hit(p,shell){for(let i=0;i<(shell?9:4);i++)this.puff(p,jit(shell?26:16),{size:shell?.5:.25,grow:.4,life:rnd(.35,.12),color:[7,4,1.4],glow:1,alpha:1});if(shell){this.puff(p,jit(3),{size:1.3,grow:1.6,life:.16,color:[6,3.4,1],glow:1,alpha:1});for(let i=0;i<3;i++)this.puff(p,jit(6),{size:.8,grow:3,life:.9,color:[.2,.19,.18],alpha:.6})}}
   /** The destroyed plane comes apart: the hull falls burning, a wing and panels tumble away. */
-  wreck(m,vel){
+  wreck(m,vel,big){
     const add=(o,v,main)=>{this.scene.add(o);this.wrecks.push({o,v,ax:jit(1).normalize(),sp:main?rnd(2.4,1.1):rnd(9,3),t:0,sm:0,main})};
-    const hull=m.g.clone(true);hull.traverse(o=>{o.layers.set(0);if(o.isSprite)o.visible=false});hull.visible=true;const body=hull.children[0],loose=body.children[2+Math.floor(rnd(2))];
+    const hull=m.g.clone(true);hull.traverse(o=>{if(o.isSprite)o.visible=false});hull.visible=true;const body=hull.children[0],loose=body.children.filter(q=>q.isGroup&&q.children.length>4)[Math.floor(rnd(2))];
     const w=new T.Group();w.position.copy(m.g.position);w.quaternion.copy(m.g.quaternion);w.scale.copy(m.g.scale);if(loose){body.remove(loose);w.add(loose)}add(hull,vel.clone().multiplyScalar(.8).add(jit(6)),true);add(w,vel.clone().multiplyScalar(.6).add(jit(16)),false);
-    const mt=new T.MeshStandardMaterial({color:'#3b3a35',roughness:.6,metalness:.5,side:T.DoubleSide});for(let i=0;i<9;i++){const q=new T.Mesh(new T.PlaneGeometry(rnd(1.3,.3),rnd(.9,.2)),mt);q.position.copy(m.g.position).add(jit(2));add(q,vel.clone().multiplyScalar(rnd(.8,.3)).add(jit(24)),false)}this.explode(m.g.position,.75);return hull}
+    const mt=new T.MeshStandardMaterial({color:'#3b3a35',roughness:.6,metalness:.5,side:T.DoubleSide});for(let i=0;i<9;i++){const q=new T.Mesh(new T.PlaneGeometry(rnd(1.3,.3),rnd(.9,.2)),mt);q.position.copy(m.g.position).add(jit(2));add(q,vel.clone().multiplyScalar(rnd(.8,.3)).add(jit(24)),false)}this.explode(m.g.position,big?1.7:.75);if(big)for(let i=0;i<3;i++)this.explode(m.g.position.clone().add(jit(9)),1);return hull}
+}
+
+/** Thin lines of light that rush past the camera at speed. */
+export class Streaks{
+  constructor(scene){const n=this.n=90;this.p=Array.from({length:n},()=>new V3(1e6,0,0));this.m=new T.InstancedMesh(new T.BoxGeometry(.014,.014,1),new T.MeshBasicMaterial({color:new T.Color(1,1.05,1.12),transparent:true,opacity:.0,blending:T.AdditiveBlending,depthWrite:false,fog:false}),n);this.m.frustumCulled=false;this.m.layers.set(GLASS);this.m.renderOrder=9;scene.add(this.m);this.o=new T.Object3D()}
+  update(w,p,dt){const V=p.V,k=w.menu||p.dead||p.grounded?0:smooth(85,185,V);this.m.visible=k>.02;if(!this.m.visible)return;this.m.material.opacity=.20*k;const c=w.cam.position,f=new V3().copy(p.vel).normalize(),r=new V3().crossVectors(f,UP).normalize(),u=new V3().crossVectors(r,f),d=new V3(),L=2+V*.045;
+    for(let i=0;i<this.n;i++){const q=this.p[i];d.copy(q).sub(c);const z=d.dot(f);if(z<-6||z>150||Math.abs(d.dot(r))>34||Math.abs(d.dot(u))>26){const a=rnd(6.283),R=rnd(30,5);q.copy(c).addScaledVector(f,dt>.05||z>150?rnd(140):rnd(140,60)).addScaledVector(r,Math.cos(a)*R).addScaledVector(u,Math.sin(a)*R*.75)}this.o.position.copy(q);this.o.lookAt(d.copy(q).add(f));this.o.scale.set(1,1,L);this.o.updateMatrix();this.m.setMatrixAt(i,this.o.matrix)}this.m.instanceMatrix.needsUpdate=true}
 }

@@ -6,8 +6,8 @@ export const keys=new Set(),btn={fire:false,zoom:false},touch={x:0,y:0,thr:0,fir
 const k=(...c)=>c.some(x=>keys.has(x))?1:0,qx=new Q(),X=new V3(1,0,0),Y=new V3(0,1,0),Z=new V3(0,0,1),r=new V3(),u=new V3(),f=new V3();
 /** scheme: 'mouse', 'keys' (either half of the keyboard), 'blue' or 'red' (split screen) */
 export const ACTIONS={
-  mouse:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view'},keys:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view'},blue:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view'},
-  red:{KeyO:'flaps',KeyL:'gear',KeyP:'engine',Semicolon:'view'}};
+  mouse:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},keys:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},blue:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},
+  red:{KeyO:'flaps',KeyL:'gear',KeyP:'engine',Semicolon:'view',KeyN:'special'}};
 export function read(scheme,p,w,dt){
   const i=p.inp,fl=opt.flip?-1:1;
   if(scheme==='red'){i.aim=null;i.roll=k('ArrowRight')-k('ArrowLeft');i.pitch=(k('ArrowDown')-k('ArrowUp'))*fl;i.yaw=0;i.thr=k('Period')-k('Comma');i.fire=!!k('Enter','NumpadEnter','Slash');i.boost=!!k('ShiftRight');i.brake=!!k('KeyK');w.track=!!k('Quote');return}
@@ -17,7 +17,7 @@ export function read(scheme,p,w,dt){
     i.roll=k('KeyD')-k('KeyA');i.yaw=k('KeyE')-k('KeyQ');i.pitch=0;i.thr=clamp(k('KeyW')-k('KeyS')+w.wheel,-1,1);w.wheel*=Math.exp(-dt*7);if(Math.abs(w.wheel)<.02)w.wheel=0;i.fire=btn.fire||!!k('Space');w.zoomed=btn.zoom;aimOut(w,i,dt);return}
   const a=scheme==='keys';w.zoomed=btn.zoom||!!k('KeyZ');
   if(a&&(touch.on||coarse)){turnAim(w,touch.x*760*dt,touch.y*560*dt*fl,1);i.roll=i.pitch=i.yaw=0;i.thr=clamp(touch.thr+k('KeyE')-k('KeyQ'),-1,1);i.fire=touch.fire||!!k('Space');aimOut(w,i,dt);return}
-  i.aim=null;i.roll=clamp(k('KeyD')-k('KeyA')+(a?k('ArrowRight')-k('ArrowLeft'):0),-1,1);i.pitch=clamp(k('KeyS')-k('KeyW')+(a?k('ArrowDown')-k('ArrowUp'):0),-1,1)*fl;i.yaw=k('KeyX')-(a?k('KeyZ')*0:0);i.yaw=0;i.thr=clamp(k('KeyE')-k('KeyQ')+(a?k('Period')-k('Comma'):0),-1,1);i.fire=!!k('Space')||(a&&!!k('Enter','Slash'))||(a&&btn.fire)}
+  i.aim=null;i.roll=clamp(k('KeyD')-k('KeyA')+(a?k('ArrowRight')-k('ArrowLeft'):0),-1,1);i.pitch=clamp(k('KeyS')-k('KeyW')+(a?k('ArrowDown')-k('ArrowUp'):0),-1,1)*fl;i.yaw=0;i.thr=clamp(k('KeyE')-k('KeyQ')+(a?k('Period')-k('Comma'):0),-1,1);i.fire=!!k('Space')||(a&&!!k('Enter','Slash'))||(a&&btn.fire)}
 /** Move the aim point by mouse pixels. */
 export function turnAim(w,dx,dy,raw){
   if(w.free&&!raw){w.look.x=clamp(w.look.x-dx*.0032,-2.9,2.9);w.look.y=clamp(w.look.y-dy*.0032,-1.2,1.3);return}
@@ -31,10 +31,10 @@ export function initInput(api){
   addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();btn.fire=btn.zoom=false});
   const cv=$('hud');
   addEventListener('mousemove',e=>{const w=api.mouseView();if(w&&(document.pointerLockElement||api.unlocked()))turnAim(w,clamp(e.movementX,-400,400),clamp(e.movementY,-400,400))});
-  addEventListener('mousedown',e=>{if(!api.on()||api.blocked()||e.target!==cv)return;if(api.mouseView()&&!document.pointerLockElement&&api.grab()&&!api.unlocked())return;if(e.button===0)btn.fire=true;if(e.button===2)btn.zoom=true});
+  addEventListener('mousedown',e=>{if(!api.on()||api.blocked()||e.target!==cv)return;if(api.mouseView()&&!document.pointerLockElement&&api.grab()&&!api.unlocked())return;if(e.button===0)btn.fire=true;if(e.button===2)btn.zoom=true;if(e.button===1){e.preventDefault();api.action('KeyX')}});
   addEventListener('mouseup',e=>{if(e.button===0)btn.fire=false;if(e.button===2)btn.zoom=false});addEventListener('contextmenu',e=>{if(api.on())e.preventDefault()});
   addEventListener('wheel',e=>{const w=api.on()&&!api.blocked()&&api.mouseView();if(w)w.wheel=clamp(w.wheel-Math.sign(e.deltaY)*1.1,-3,3)},{passive:true});
   const st=$('stick'),kn=st.firstElementChild;let id=null;const mv=e=>{if(e.pointerId!==id)return;const b=st.getBoundingClientRect();let x=(e.clientX-b.left)/65-1,y=(e.clientY-b.top)/65-1;const l=Math.max(1,Math.hypot(x,y));touch.x=x/l;touch.y=y/l;kn.style.transform=`translate(${touch.x*42}px,${touch.y*42}px)`};
   st.onpointerdown=e=>{touch.on=true;id=e.pointerId;st.setPointerCapture(id);mv(e)};st.onpointermove=mv;st.onpointerup=st.onpointercancel=()=>{id=null;touch.x=touch.y=0;kn.style.transform=''};
   const hold=(el,on,off)=>{$(el).onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);on()};$(el).onpointerup=$(el).onpointercancel=off};
-  hold('tFire',()=>touch.fire=true,()=>touch.fire=false);hold('tUp',()=>touch.thr=1,()=>touch.thr=0);hold('tDn',()=>touch.thr=-1,()=>touch.thr=0)}
+  hold('tFire',()=>touch.fire=true,()=>touch.fire=false);hold('tUp',()=>touch.thr=1,()=>touch.thr=0);$('tX').onpointerdown=()=>api.action('KeyX');hold('tDn',()=>touch.thr=-1,()=>touch.thr=0)}

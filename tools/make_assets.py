@@ -1,4 +1,4 @@
-"""Generates every file in assets/. Run: python3 tools/make_assets.py   (needs numpy, scipy, numba, pillow)"""
+"""Generates everything in assets/ except assets/photo (scans from ambientCG.com, CC0). Run: python3 tools/make_assets.py   (needs numpy, scipy, numba, pillow)"""
 import numpy as np, gzip, sys
 from numba import njit
 from scipy import ndimage as nd
@@ -26,7 +26,7 @@ def ramp(t,stops):
     xs=[s[0] for s in stops]; return np.stack([np.interp(t,xs,[s[1][c]/255 for s in stops]) for c in range(3)],-1)
 
 # ───────── terrain: 1024² heights over 12.8 km, carved by droplet erosion ─────────
-N=1024; SIZE=12800; BASEZ=2600; PADY=16
+N=2048; SIZE=12800; CELL=SIZE/N; BASEZ=2600; PADY=16
 @njit(cache=True)
 def erode(h,drops,seed):
     np.random.seed(seed); n=h.shape[0]; sed=np.zeros_like(h); flow=np.zeros_like(h)
@@ -34,7 +34,7 @@ def erode(h,drops,seed):
         x=np.random.random()*(n-3)+1; y=np.random.random()*(n-3)+1
         dx=dy=0.0; v=1.0; w=1.0; s=0.0
         if h[int(y),int(x)]<-6: continue
-        for _ in range(90):
+        for _ in range(150):
             i=int(x); j=int(y); u=x-i; t=y-j
             a=h[j,i]; b=h[j,i+1]; c=h[j+1,i]; d=h[j+1,i+1]
             gx=(b-a)*(1-t)+(d-c)*t; gy=(c-a)*(1-u)+(d-b)*u; h0=a*(1-u)*(1-t)+b*u*(1-t)+c*(1-u)*t+d*u*t
@@ -44,7 +44,7 @@ def erode(h,drops,seed):
             if nx<1 or ny<1 or nx>=n-2 or ny>=n-2: break
             i2=int(nx); j2=int(ny); u2=nx-i2; t2=ny-j2
             h1=h[j2,i2]*(1-u2)*(1-t2)+h[j2,i2+1]*u2*(1-t2)+h[j2+1,i2]*(1-u2)*t2+h[j2+1,i2+1]*u2*t2
-            dh=h1-h0; cap=max(-dh/12.5,.012)*v*w*9.0; flow[j,i]+=w
+            dh=h1-h0; cap=max(-dh/6.25,.012)*v*w*4.5; flow[j,i]+=w
             if s>cap or dh>0:
                 dep=min(dh,s) if dh>0 else (s-cap)*.28
                 s-=dep; h[j,i]+=dep*(1-u)*(1-t); h[j,i+1]+=dep*u*(1-t); h[j+1,i]+=dep*(1-u)*t; h[j+1,i+1]+=dep*u*t; sed[j,i]+=dep
@@ -55,7 +55,7 @@ def erode(h,drops,seed):
                         k=max(0.,2.6-(ii*ii+jj*jj)**.5)/22.9
                         if 0<=j+jj<n and 0<=i+ii<n: h[j+jj,i+ii]-=er*k
                 s+=er
-            v=min((max(v*v-dh*.35,0.0))**.5,6.0); w*=.985; x=nx; y=ny
+            v=min((max(v*v-dh*.35,0.0))**.5,6.0); w*=.991; x=nx; y=ny
             if h1<-14: break
     return sed,flow
 @njit(cache=True)
@@ -76,11 +76,11 @@ def terrain():
     y,x=np.mgrid[:N,:N]; X=(x/(N-1)-.5)*SIZE; Z=(y/(N-1)-.5)*SIZE
     f=lambda b,lo,hi=None:spec(N,b,lo,hi)
     A=f(3.2,3); B=f(2.6,8); C=f(2.2,20); wx=f(3,3)*170; wz=f(3,3)*170; Xw=X+wx; Zw=Z+wz
-    ridge=1-np.abs(spec(N,2.9,4))*.95; ridge2=1-np.abs(spec(N,2.6,9))*.9
+    ridge=1-np.abs(spec(N,2.9,4))*.95; ridge2=1-np.abs(spec(N,2.5,9))*.9
     h=np.full((N,N),-70.)
     def isle(cx,cz,rx,rz,top,rug):
         nonlocal h
-        d=np.hypot((Xw-cx)/rx,(Zw-cz)/rz); m=sm(1.15,.1,d); hh=-70+sm(1.35,.82,d)*78+m**1.35*top*(.5+rug*(.5*ridge+.13*ridge2)+.1*A); h=np.maximum(h,hh)
+        d=np.hypot((Xw-cx)/rx,(Zw-cz)/rz); m=sm(1.15,.1,d); hh=-70+sm(1.35,.82,d)*78+m**1.35*top*(.5+rug*(.5*ridge+.2*ridge2)+.1*A); h=np.maximum(h,hh)
     isle(-1750,-150,1650,1250,560,1.0); isle(1800,250,1650,1250,620,1.0)     # two mountain islands with a strait between
     isle(-3900,2300,900,800,260,.8); isle(3900,-2300,950,850,300,.8); isle(3700,2700,700,600,170,.7); isle(-3800,-2700,750,650,190,.7)
     isle(-5000,300,600,900,240,.8); isle(5100,-100,600,800,220,.8); isle(150,5000,900,500,130,.6); isle(-200,-5000,950,500,140,.6)
@@ -88,23 +88,23 @@ def terrain():
         isle(0,s*BASEZ,1250,1050,34,.25); isle(-900*s,s*(BASEZ+250),520,620,150,.7); isle(980*s,s*(BASEZ-60),420,560,120,.7)
     h+=B*5*sm(-20,40,h)+C*2.2*sm(-10,60,h)
     strait=np.exp(-((X-160*np.sin(Z/500))/330)**2)*sm(2100,1300,np.abs(Z)); h-=strait*np.maximum(h+34,0)*.94
-    h=h.astype(np.float64); thermal(h,25,17.); sed,flow=erode(h,800000,3); thermal(h,40,15.); s2,f2=erode(h,300000,8); flow+=f2; thermal(h,14,15.5)
-    h=nd.gaussian_filter(h,.55)
+    h=h.astype(np.float64); thermal(h,40,8.8); sed,flow=erode(h,2600000,3); thermal(h,40,7.8); s2,f2=erode(h,1100000,8); flow+=f2; thermal(h,16,8.3)
+    h=nd.gaussian_filter(h,.7)
     for s in(1,-1):   # level the airfields and keep the approaches low
         px=np.maximum(0,np.abs(X)-230); pz=np.maximum(0,np.abs(Z-s*BASEZ)-520); d=np.hypot(px,pz); k=sm(330,0,d); h=h*(1-k)+PADY*k; h[d<12]=PADY
         app=sm(420,200,np.abs(X))*sm(500,700,np.abs(Z-s*BASEZ))*sm(1700,1200,s*Z-BASEZ)*(s*Z>0); h=np.where((app>0)&(h>PADY-3),h*(1-app)+np.minimum(h,PADY-3)*app,h)
     edge=sm(5900,6350,np.maximum(np.abs(X),np.abs(Z))); h=h*(1-edge)-70*edge
-    gy,gx=np.gradient(h,12.5); slope=np.hypot(gx,gy)
+    gy,gx=np.gradient(h,CELL); slope=np.hypot(gx,gy)
     ao=np.zeros_like(h)
-    for r in(2,5,12,28): ao+=np.clip((nd.gaussian_filter(h,r)-h)/(r*12.5*.55),-1,1)
+    for r in(3,8,20,50): ao+=np.clip((nd.gaussian_filter(h,r)-h)/(r*CELL*.55),-1,1)
     ao=np.clip(1-np.maximum(ao,0)*.42,.3,1)
-    fl=np.clip(np.log1p(nd.gaussian_filter(flow,.7))/5,0,1)
+    fl=np.clip(np.log1p(nd.gaussian_filter(flow,1.1))/5.4,0,1)
     fn=norm(spec(N,2.4,6)); forest=sm(.36,.5,fn+.12*fl)*sm(9,20,h)*sm(430,300,h+C*18)*sm(.72,.46,slope)
     for s in(1,-1): forest*=1-sm(420,300,np.hypot(np.maximum(0,np.abs(X)-230),np.maximum(0,np.abs(Z-s*BASEZ)-520)))*1.0
     for s in(1,-1): forest*=1-((np.abs(X)<330)&(np.abs(Z-s*BASEZ)<1500))
     H=np.clip((h+80)/800*65535,0,65535).astype(np.uint16); d=np.diff(H.astype(np.int32),axis=1,prepend=0).astype(np.uint16)
     open(OUT+'height.bin.gz','wb').write(gzip.compress((d&255).astype(np.uint8).tobytes()+(d>>8).astype(np.uint8).tobytes(),9))
-    save('land.png',np.stack([forest,fl,ao],-1)); print('height',h.min(),h.max(),'land',(h>0).mean())
+    save('land.png',np.stack([forest,fl,ao],-1)[::2,::2]); print('height',h.min(),h.max(),'land',(h>0).mean())
     return h
 
 # ───────── ground detail, 1024² tiles ─────────
@@ -148,31 +148,54 @@ def puffs(name,n,cells,soft,detail,cloud):
         im[(c//cells)*n:(c//cells+1)*n,(c%cells)*n:(c%cells+1)*n]=np.stack([-gx*nl*.5+.5,gy*nl*.5+.5,np.clip(.55+f*.1+f2*.08+.35*a,0,1),a],-1)   # normal xy, density, alpha
     Image.fromarray((np.clip(im,0,1)*255).astype(np.uint8)).save(OUT+name,quality=84,method=6)
 def trees():
-    n=256; W=np.zeros((n*2,n*4,4)); rr=np.random.default_rng(4)
-    def leaf(im,x,y,rad,col,k):
-        r=int(rad+2); x0,x1,y0,y1=max(0,int(x)-r),min(im.shape[1],int(x)+r+1),max(0,int(y)-r),min(im.shape[0],int(y)+r+1)
-        if x1<=x0 or y1<=y0:return
-        yy,xx=np.mgrid[y0:y1,x0:x1]; m=np.hypot(xx-x,yy-y)<rad; im[y0:y1,x0:x1][m]=[*np.clip(np.array(col)*k,0,1),1]
+    """four trees splatted leaf by leaf in 3D, so every pixel has a colour, a depth and a normal"""
+    w,h=384,768; A=np.zeros((h,w*4,4)); Nn=np.zeros((h,w*4,3)); r=np.random.default_rng(8)
     for t in range(4):
-        im=np.zeros((n*2,n,4)); cx=n/2; H=n*2
-        if t<2: # conifer
-            im[int(H*.86):H-2,int(cx-4):int(cx+4)]=[.2,.15,.1,1]
-            for i in range(5200):
-                v=rr.random()**.75; tier=(v*13+rr.random()*.25)%1; w=(6+v*n*.40)*(.45+.55*tier)*rr.uniform(.82,1.05); u=rr.uniform(-1,1); x=cx+u*w; y=8+v*H*.86+abs(u)*w*.22
-                k=(.5+.55*(1-abs(u))*(.4+.6*(1-tier))+.25*(u<-.1))*rr.uniform(.7,1.2); leaf(im,x,y,rr.uniform(1.4,3.4),(.17,.25,.12) if t else (.14,.23,.13),k)
-        else: # broadleaf, lower half of the cell
-            im[int(H*.8):H-2,int(cx-5):int(cx+5)]=[.24,.19,.14,1]; bl=[(cx+rr.uniform(-.2,.2)*n,H*.66+rr.uniform(-.16,.09)*n*1.6,rr.uniform(.16,.27)*n) for _ in range(9)]
-            for i in range(6500):
-                bx,by,br=bl[rr.integers(9)]; a=rr.random()*6.283; q=np.sqrt(rr.random())*br; x=bx+np.cos(a)*q; y=by+np.sin(a)*q*.85
-                k=(.55+.6*np.clip((by-y)/br*.6+.5-(x-bx)/br*.25,0,1))*rr.uniform(.72,1.2); leaf(im,x,y,rr.uniform(1.5,3.6),(.25,.32,.13) if t==2 else (.30,.33,.15),k)
-        W[:,t*n:(t+1)*n]=im
-    a=W[...,3]; i=nd.distance_transform_edt(a==0,return_distances=False,return_indices=True); W[...,:3]=W[...,:3][i[0],i[1]]   # bleed colour under the cut-out edge
-    Image.fromarray((W*255).astype(np.uint8)).save(OUT+'trees.webp',quality=88,method=6)
+        col=np.zeros((h,w,3)); nor=np.zeros((h,w,3)); z=np.full((h,w),-9.); a=np.zeros((h,w)); P=[]
+        if t<2:
+            for tier in range(26):
+                v=(tier+.25)/26; y=.012+v*.86; R=.006+.44*v**.92*(1 if t else .82)*r.uniform(.86,1.08); k=int(5+v*9)
+                for b in range(k):
+                    an=b/k*6.283+tier*1.9+r.uniform(-.15,.15); L=R*r.uniform(.66,1.1); n=int(26+420*L)
+                    q=r.random(n)**.8; sp=((1-q)*.030+.007)*(.22+.85*v); x=np.cos(an)*q*L+r.normal(0,1,n)*sp; zz=np.sin(an)*q*L+r.normal(0,1,n)*sp; yy=y+q*L*.17*(1+.8*v)+np.abs(r.normal(0,1,n))*.009
+                    P.append(np.stack([x,yy,zz,np.full(n,an),.30+.70*q],-1))
+            P=np.concatenate(P); base=np.array([.115,.185,.095]) if t else np.array([.10,.165,.10]); sz=(1.2,2.6); cx,cy,cz=0,None,0
+        else:
+            blobs=[(r.uniform(-.27,.27),r.uniform(.46,.76),r.uniform(-.25,.25),r.uniform(.10,.2)) for _ in range(22)]
+            for bx,by,bz,br in blobs:
+                n=int(8000*br); d=r.normal(0,1,(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; q=r.random(n)**.33*br
+                P.append(np.stack([bx+d[:,0]*q,by+d[:,1]*q*.52,bz+d[:,2]*q,np.zeros(n),.35+.65*(q/br)**2*np.clip(.6-d[:,1]*.5,.2,1)],-1))
+            P=np.concatenate(P); base=np.array([.17,.23,.085]) if t==2 else np.array([.205,.235,.11]); sz=(2,4.2)
+        def put(x,y,zz,c,n,rad):
+            X=(x*.96+.5)*w; Y=y*(h-6)+2
+            for k in range(len(X)):
+                R=rad[k]; x0,x1,y0,y1=int(X[k]-R),int(X[k]+R)+2,int(Y[k]-R),int(Y[k]+R)+2
+                if x0<0 or y0<0 or x1>w or y1>h: continue
+                gy,gx=np.mgrid[y0:y1,x0:x1]; m=((gx-X[k])**2+(gy-Y[k])**2<R*R)&(zz[k]>z[y0:y1,x0:x1])
+                z[y0:y1,x0:x1][m]=zz[k]; col[y0:y1,x0:x1][m]=c[k]; nor[y0:y1,x0:x1][m]=n[k]; a[y0:y1,x0:x1][m]=1
+        ty=np.linspace(.80 if t<2 else .62,.995,500); tr=.016+.012*(ty>.9); 
+        for off in np.linspace(-1,1,9): put(off*tr,ty,np.full(500,-.02 if t<2 else -.12)+np.sqrt(1-off*off)*tr,np.tile(np.array([.16,.12,.085])*(.7+.3*np.sqrt(1-off*off)),(500,1)),np.tile([off,0,np.sqrt(1-off*off)],(500,1)),np.full(500,2.5))
+        n=np.stack([P[:,0],np.where(True,(.5-P[:,1])*.4+.2 if t<2 else (.62-P[:,1])*2.2+.1,0),P[:,2]+.12],-1)+r.normal(0,.12,(len(P),3)); n/=np.linalg.norm(n,axis=1)[:,None]
+        c=base*P[:,4:5]*r.uniform(.62,1.3,(len(P),1))*np.stack([r.uniform(.9,1.15,len(P)),np.ones(len(P)),r.uniform(.8,1.1,len(P))],-1)
+        put(P[:,0],P[:,1],P[:,2],c,n,r.uniform(*sz,len(P)))
+        i=nd.distance_transform_edt(a==0,return_distances=False,return_indices=True); A[:,t*w:(t+1)*w,:3]=col[i[0],i[1]]; A[:,t*w:(t+1)*w,3]=a; Nn[:,t*w:(t+1)*w]=nor[i[0],i[1]]*.5+.5
+    A[...,:3]=np.clip(A[...,:3],0,1)**(1/2.2); Image.fromarray((A*255).astype(np.uint8)).save(OUT+'trees.webp',quality=90,method=6); save('trees_n.jpg',Nn,88)
+
+def volume():
+    """64³ tileable noise for the clouds: billows in the first channel, fine wisps in the second"""
+    n=64; g=np.stack(np.meshgrid(*[np.arange(n)/n]*3,indexing='ij'),-1).reshape(-1,3)
+    def wor(k): return 1-np.clip(cKDTree(rng.random((k**3,3)),boxsize=1).query(g)[0].reshape(n,n,n)*k*.95,0,1)
+    def per(beta,lo):
+        f=np.fft.fftfreq(n)*n; K=np.sqrt(sum(q**2 for q in np.meshgrid(f,f,f,indexing='ij'))); K[0,0,0]=1; a=K**(-beta/2); a[K<lo]=0; a[0,0,0]=0; x=np.fft.ifftn(a*np.exp(2j*np.pi*rng.random((n,n,n)))).real; return x/x.std()
+    w=wor(4)*.6+wor(8)*.28+wor(15)*.12; a=norm(per(3.4,2)*.16+w); b=norm(wor(6)*.5+wor(12)*.32+wor(22)*.18+per(3,4)*.03)
+    a=np.clip((a-np.percentile(a,1))/(np.percentile(a,99)-np.percentile(a,1)),0,1); b=np.clip((b-np.percentile(b,1))/(np.percentile(b,99)-np.percentile(b,1)),0,1)
+    open(OUT+'noise3d.bin','wb').write((np.stack([a,b],-1)*255).astype(np.uint8).tobytes())
 
 if __name__=='__main__':
-    want=sys.argv[1:] or ['terrain','ground','sea','sprites','trees']
+    want=sys.argv[1:] or ['terrain','ground','sea','sprites','trees','volume']
     if 'terrain' in want: terrain()
     if 'ground' in want: ground()
     if 'sea' in want: sea()
     if 'sprites' in want: puffs('smoke.webp',256,2,.9,.9,False); puffs('cloud.webp',384,2,.55,.45,True)
     if 'trees' in want: trees()
+    if 'volume' in want: volume()

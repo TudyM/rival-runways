@@ -1,0 +1,2 @@
+grass, cliff, sand and rocks: scanned textures from ambientCG.com (Ground037, Rock023, Ground/sand and Rocks07 sets),
+released under Creative Commons CC0 1.0. Resized and recompressed.

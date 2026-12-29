@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Rival Runways</title>
-<meta name="description" content="A 3D dogfight game for two: fly a propeller fighter with the mouse, take off from your island airfield, shoot down your friend, fly home to repair. Split screen or online.">
+<meta name="description" content="A 3D dogfight game for two: six fighters, seventeen game modes, from dogfights and gate races to bomber raids and carrier landings. Alone, split screen or online.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="icon" href="icon.svg">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js"}}</script>
 </head>
@@ -14,39 +14,48 @@
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 
-<main id="menu"><div>
-  <h1>Rival Runways</h1>
-  <p>Two islands, two airfields. Shoot the other pilot down five times. Badly hit, burning or out of ammo? Get home, land, and the ground crew fixes you up.</p>
-  <div id="load"><span id="loadT">Loading the world…</span><i><b id="loadBar"></b></i></div>
-  <div id="modes" hidden>
+<main id="menu">
+  <section id="left">
+    <header><h1>Rival Runways</h1><p id="rank"></p></header>
     <button id="bJoin" hidden><b>Join your friend</b><span id="joinNote">They are waiting in the air</span></button>
-    <button id="bBot"><b>Practice</b><span>You against a bot</span></button>
-    <button id="bOnline"><b>Online</b><span id="onlineNote">You and a friend, each on your own screen</span></button>
-    <button id="bSplit"><b>Split screen</b><span>Two players on this computer</span></button>
-  </div>
-  <div id="sets">
-    <label>Opponent<select id="sBot"></select></label>
-    <label>Time of day<select id="sTime"></select></label>
-    <label>Graphics<select id="sQual"></select></label>
-    <label>Mouse speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label>
-    <label class="c"><input type="checkbox" id="oMouse">Fly with the mouse</label>
-    <label class="c"><input type="checkbox" id="oFlip">Swap nose up and down</label>
-  </div>
-  <details id="keys" open><summary>Controls</summary><div>
-    <section><h2>You, or Blue</h2><dl id="kBlue"></dl></section>
-    <section><h2>Red in split screen</h2><dl id="kRed"></dl></section>
-  </div></details>
-</div></main>
+    <div id="load"><span id="loadT">Loading the world…</span><i><b id="loadBar"></b></i></div>
+    <div id="modes" hidden>
+      <div id="cards"></div>
+      <details id="settings"><summary>Settings</summary><div id="sets">
+        <label>Time of day<select id="sTime"></select></label>
+        <label>Graphics<select id="sQual"></select></label>
+        <label>Mouse speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label>
+        <label class="c"><input type="checkbox" id="oMouse">Fly with the mouse</label>
+        <label class="c"><input type="checkbox" id="oFlip">Swap nose up and down</label>
+        <label class="c"><input type="checkbox" id="oMusic">Music</label>
+      </div></details>
+      <details id="keys"><summary>Controls</summary><div>
+        <section><h2>You, or Blue</h2><dl id="kBlue"></dl></section>
+        <section><h2>Red in split screen</h2><dl id="kRed"></dl></section>
+      </div></details>
+    </div>
+  </section>
+  <section id="right">
+    <div id="brief"><h2 id="mName"></h2><p id="mText"></p><p id="mBest"></p>
+      <label id="mVar">Course<select id="sVar"></select></label>
+      <div id="how" role="group" aria-label="Who plays"></div>
+      <label id="mBot">Opponent<select id="sBot"></select></label></div>
+    <div id="hangar"><div class="pickp"><button id="pPrev" aria-label="Previous plane">‹</button><div><h2 id="pName"></h2><span id="pRole"></span></div><button id="pNext" aria-label="Next plane">›</button></div>
+      <p id="pText"></p><div id="pStats"></div>
+      <div class="pickp two" id="pTwo" hidden><button id="qPrev" aria-label="Previous plane for Red">‹</button><span id="qName"></span><button id="qNext" aria-label="Next plane for Red">›</button></div></div>
+    <button id="bFly">Fly</button><p id="onlineNote"></p>
+  </section>
+</main>
 
 <div id="score" hidden><span id="sB">0</span><span id="sR">0</span></div>
 <div id="feed" role="status" hidden></div>
 <div id="bar" hidden><button id="bMute">Sound on</button><button id="bMenu">Pause</button></div>
 <div id="invite" hidden><b>Send this link to your friend</b><div><input id="link" readonly aria-label="Invite link"><button id="bCopy">Copy link</button></div><small>Press Esc to free the mouse</small></div>
-<div id="touch" hidden><div id="stick"><i></i></div><button id="tFire">Fire</button><button id="tUp">Faster</button><button id="tDn">Slower</button></div>
-<div id="pause" class="over" hidden><h2>Paused</h2><div><button id="bResume">Keep flying</button><button id="bLeave">Leave</button></div></div>
-<div id="end" class="over" hidden><h2 id="endT"></h2><div><button id="bAgain">Play again</button><button id="bQuit">Menu</button></div></div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="tFire">Fire</button><button id="tX">Special</button><button id="tUp">Faster</button><button id="tDn">Slower</button></div>
+<div id="pause" class="over" hidden><h2>Paused</h2><div><button id="bResume">Keep flying</button><button id="bRestart">Start over</button><button id="bLeave">Leave</button></div></div>
+<div id="end" class="over" hidden><h2 id="endT"></h2><div id="endL"></div><p id="endM"><i class="dots"></i><span id="endMT"></span></p><div><button id="bAgain">Play again</button><button id="bNext">Next course</button><button id="bQuit">Menu</button></div></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script type="module" src="src/main.js?v=3"></script>
+<script type="module" src="src/main.js?v=4"></script>
 </body>
 </html>
