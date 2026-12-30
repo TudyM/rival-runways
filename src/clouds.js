@@ -27,7 +27,7 @@ export const MARCH=SKY+`
   float dens(vec3 p,bool fine){float h;vec3 q=p+vec3(time*3.,0.,time*1.6);vec2 lo=textureLod(tNoise,q/vec3(1900.,3800.,1900.),0.).rg;p.y+=(lo.g-.62)*230.;p.xz+=(lo-.5)*190.;float d=mapd(p,h);if(d<=0.)return 0.;
     float a=textureLod(tNoise,q/1150.,0.).r;d=d*1.32-(1.-a)*mix(.78,.92,h);if(d<=0.)return 0.;
     if(fine){vec2 w=textureLod(tNoise,q/263.+a*.12,0.).rg;d-=(1.-w.g)*.26*(1.-d*.8);d-=(1.-textureLod(tNoise,q/71.,0.).g)*.10*(1.-d);}return clamp(d*2.1,0.,1.);}
-  float hg(float c,float g){return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5));}
+  float hg(float c,float g){return (1.-g*g)/(12.566*pow(max(1.+g*g-2.*g*c,1e-4),1.5));}
   vec4 march(vec3 ro,vec3 rd,float maxT,float jit,int steps){
     float t0=0.,t1=maxT;if(abs(rd.y)>1e-4){float a=(${LO.toFixed(1)}-ro.y)/rd.y,b=(${HI.toFixed(1)}-ro.y)/rd.y;t0=max(min(a,b),0.);t1=min(max(a,b),maxT);}else if(ro.y<${LO.toFixed(1)}||ro.y>${HI.toFixed(1)})return vec4(0.);
     t1=min(t1,19000.);if(t1<=t0)return vec4(0.);

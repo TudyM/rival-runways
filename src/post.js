@@ -13,6 +13,10 @@ export function makeRenderer(canvas){
   const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=A.exposure;r.autoClear=false;r.info.autoReset=false;return r}
 const VS='varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+/* One "not a number" pixel would be smeared over half the screen by the bloom. Tested on the bits, because compilers may
+   optimise isnan() away. */
+const SAFE=`bool rrBad(vec4 c){return any(equal(floatBitsToUint(c)&uvec4(0x7f800000u),uvec4(0x7f800000u)));}
+`;
 const DEPTH=`uniform sampler2D tDepth;uniform vec4 rect;uniform mat4 invP,camW;uniform vec2 nf;
   float lin(float d){return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}float dz(vec2 q){return lin(textureLod(tDepth,rect.xy+clamp(q,.0005,.9995)*rect.zw,0.).r);}
   vec3 vray(vec2 q){vec4 p=invP*vec4(q*2.-1.,1.,1.);p.xyz/=p.w;return p.xyz/-p.z;}`;
@@ -24,12 +28,12 @@ export class Pipeline{
     const D=()=>({tDepth:{value:this.main.depthTexture},rect:{value:new T.Vector4()},invP:{value:new T.Matrix4()},camW:{value:new T.Matrix4()},nf:{value:new T.Vector2()}});
     this.time={value:0};
     this.mCloud=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{...D(),...cloudU,tNoise:{value:tex.noise},time:this.time,eye:{value:new T.Vector3()}},vertexShader:VS,
-      fragmentShader:MARCH+DEPTH+`varying vec2 u;uniform vec3 eye;void main(){vec3 vr=vray(u);float z=dz(u);float k=length(vr);vec3 rd=normalize(mat3(camW)*vr);float maxT=z>nf.y*.98?1e6:z*k;
-        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*floor(mod(time*60.,64.)),vec2(.06711056,.00583715))));gl_FragColor=march(eye,rd,maxT,j,${quality>2?92:60});}`});
+      fragmentShader:MARCH+SAFE+DEPTH+`varying vec2 u;uniform vec3 eye;void main(){vec3 vr=vray(u);float z=dz(u);float k=length(vr);vec3 rd=normalize(mat3(camW)*vr);float maxT=z>nf.y*.98?1e6:z*k;
+        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*floor(mod(time*60.,64.)),vec2(.06711056,.00583715))));gl_FragColor=march(eye,rd,maxT,j,${quality>2?92:60});if(rrBad(gl_FragColor))gl_FragColor=vec4(0.);}`});
     this.mAO=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:D(),vertexShader:VS,fragmentShader:DEPTH+`varying vec2 u;
       vec3 vp(vec2 q){return vray(q)*dz(q);}
       void main(){float z=dz(u);if(z>3500.){gl_FragColor=vec4(1.);return;}vec3 P=vray(u)*z;vec2 e=1./(vec2(textureSize(tDepth,0))*rect.zw)*1.5;
-        vec3 a=vp(u+vec2(e.x,0.))-P,b=P-vp(u-vec2(e.x,0.)),c=vp(u+vec2(0.,e.y))-P,d=P-vp(u-vec2(0.,e.y));vec3 dx=abs(a.z)<abs(b.z)?a:b,dy=abs(c.z)<abs(d.z)?c:d;vec3 N=normalize(cross(dx,dy));
+        vec3 a=vp(u+vec2(e.x,0.))-P,b=P-vp(u-vec2(e.x,0.)),c=vp(u+vec2(0.,e.y))-P,d=P-vp(u-vec2(0.,e.y));vec3 dx=abs(a.z)<abs(b.z)?a:b,dy=abs(c.z)<abs(d.z)?c:d;vec3 N=cross(dx,dy);N/=max(length(N),1e-9);
         vec3 W=(camW*vec4(P,1.)).xyz;if(W.y<.5&&W.y>-.5){gl_FragColor=vec4(1.);return;}
         float R=clamp(z*.045,.9,16.),s=R/z/(vray(vec2(1.)).x),as=length(vray(vec2(1.,.5)).xy)/max(abs(vray(vec2(.5,1.)).y),1e-3);float an=6.283*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))),o=0.;
         for(int i=0;i<12;i++){float q=(float(i)+.5)/12.;an+=2.399;vec2 off=vec2(cos(an),sin(an)*as)*sqrt(q)*s*.5;vec3 V=vp(u+off)-P;float l=length(V);o+=max(dot(V/max(l,1e-4),N)-.08,0.)*smoothstep(R*1.6,0.,l);}
@@ -38,7 +42,8 @@ export class Pipeline{
       fragmentShader:DEPTH+`varying vec2 u;uniform sampler2D tC,tA;uniform vec2 hr;void main(){float z=dz(u);vec2 g=rect.xy+u*rect.zw;vec2 p=g*hr-.5,f=fract(p),b=floor(p)+.5;vec4 c=vec4(0.);float a=0.,w=0.;
         for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){vec2 q=(b+vec2(i,j))/hr;vec2 lo=rect.xy+.5/hr,hi=rect.xy+rect.zw-.5/hr;q=clamp(q,lo,hi);float d=lin(textureLod(tDepth,q,0.).r);vec2 e=vec2(i,j)-f;float k=exp(-dot(e,e)*.75)/(1e-3+abs(d-z)/z);c+=textureLod(tC,q,0.)*k;a+=textureLod(tA,q,0.).r*k;w+=k;}
         c/=w;a/=w;gl_FragColor=vec4(c.rgb,1.-a*(1.-c.a));}`});
-    this.mCopy=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:this.main.texture}},vertexShader:VS,fragmentShader:'varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=textureLod(t,u,0.);}'});
+    this.mCopy=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:this.main.texture}},vertexShader:VS,fragmentShader:SAFE+`varying vec2 u;uniform sampler2D t;void main(){vec4 c=textureLod(t,u,0.);
+      if(rrBad(c)){vec4 s=vec4(0.);float n=0.;vec2 e=1./vec2(textureSize(t,0));for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec4 q=textureLod(t,u+vec2(i,j)*e,0.);if(!rrBad(q)){s+=q;n+=1.;}}c=n>0.?s/n:vec4(0.);}gl_FragColor=clamp(c,0.,80.);}`});
     const self=this;class Copy extends Pass{constructor(){super();this.needsSwap=false}render(r,w,read){r.setRenderTarget(read);self.quad(self.mCopy)}}
     const c=this.composer=new EffectComposer(r,new T.WebGLRenderTarget(4,4,HF));c.addPass(new Copy());if(quality>0)c.addPass(new UnrealBloomPass(new T.Vector2(4,4),.20,.6,1.1));
     this.grade=new ShaderPass({uniforms:{tDiffuse:{value:null},s0:{value:new T.Vector3(-9,0,0)},s1:{value:new T.Vector3(-9,0,0)},b0:{value:new T.Vector4(.5,.5,0,1)},b1:{value:new T.Vector4(.5,.5,0,1)},r0:{value:new T.Vector4(0,0,1,1)},r1:{value:new T.Vector4(0,0,1,1)},split:{value:new T.Vector2(2,2)},time:this.time,asp:{value:1}},vertexShader:VS,

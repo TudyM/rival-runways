@@ -102,11 +102,24 @@ function start(how){
 function toMenu(){
   if(game.how==='online')dropNet();Object.assign(game,{on:false,over:false,how:'',paused:false,waiting:false});if(document.pointerLockElement)document.exitPointerLock();mode=null;clear();basesOn=true;hangar();for(const id of['score','bar','end','touch','feed','invite','pause'])$(id).hidden=true;showMenu();sound.music('menu');resize()}
 function hangar(){for(const p of planes)putModel(p);planes=[];const p=g.addPlane(0,pick.plane,{own:true,paint:pick.paint});p.spawn(false);p.pos.x=0;views=[newView(p)];views[0].menu=true}
-function pause(on){if(!game.on||game.over)return;game.paused=on&&game.how!=='online';$('pause').hidden=!on;keys.clear();btn.fire=btn.zoom=false;if(on&&document.pointerLockElement)document.exitPointerLock();if(!on)grab()}
+function pause(on){if(!game.on||game.over)return;game.paused=on&&game.how!=='online';$('pause').hidden=!on;keys.clear();btn.fire=btn.zoom=false;if(on){stopAsking();$('pauseT').textContent=game.how==='online'?'The match goes on':'Paused';if(document.pointerLockElement)document.exitPointerLock()}}
 const mouseView=()=>game.on&&!game.over?views.find(w=>w.scheme==='mouse'):null;
-function grab(){if(!mouseView()||noLock||coarse)return false;try{const r=$('hud').requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch{noLock=true}return true}
-document.addEventListener('pointerlockerror',()=>{noLock=true});
-document.addEventListener('pointerlockchange',()=>{const l=!!document.pointerLockElement;if(locked&&!l&&mouseView()&&$('pause').hidden&&$('invite').hidden)pause(true);locked=l});
+/* Capturing the mouse. Browsers refuse it for about a second after Esc, and without a recent click. A refusal is therefore
+   never final: keep asking for a moment, and hold the game on the pause screen rather than fly with a loose cursor. */
+let asking=0,askUntil=0,resuming=false,ever=false,lostAt=-1e9;
+function askLock(){clearTimeout(asking);asking=0;if(document.pointerLockElement)return;if(!game.on||game.over){stopAsking();return}
+  const again=()=>{if(asking||document.pointerLockElement||!askUntil)return;if(performance.now()<askUntil){asking=setTimeout(askLock,120);return}
+    const clicked=!navigator.userActivation||navigator.userActivation.isActive,res=resuming;stopAsking();
+    if(!ever&&clicked){noLock=true;if(res)pause(false)} // this page may never capture the mouse: steer by where the cursor is instead
+    else if($('invite').hidden&&!noLock)pause(true)};
+  try{const r=$('hud').requestPointerLock();if(r&&r.catch)r.catch(again)}catch{again()}asked=again}
+let asked=()=>{};
+function stopAsking(){clearTimeout(asking);asking=askUntil=0;resuming=false;$('bResume').textContent='Keep flying'}
+function grab(){if(!mouseView()||coarse)return false;if(document.pointerLockElement)return true;askUntil=performance.now()+2600;askLock();return true}
+/** Leave the pause screen, but only once the mouse is ours again. */
+function resume(){if($('pause').hidden)return;if(!mouseView()||coarse||noLock||document.pointerLockElement){pause(false);return}resuming=true;$('bResume').textContent='One moment…';grab()}
+document.addEventListener('pointerlockerror',()=>asked());
+document.addEventListener('pointerlockchange',()=>{const l=!!document.pointerLockElement;if(l){ever=true;noLock=false;const r=resuming;stopAsking();if(!game.on||game.over||(!$('pause').hidden&&!r))document.exitPointerLock();else if(r)pause(false)}else{lostAt=performance.now();if(locked&&mouseView()&&$('pause').hidden&&$('invite').hidden)pause(true)}locked=l});
 function resetMatch(m){net.m=m;$('end').hidden=true;game.waiting=!net.up;if(net.g&&!net.host&&net.g.mo){pick.mode=net.g.mo;pick.variant=net.g.va||pick.variant}begin();if(!coarse&&mouseView()&&!document.pointerLockElement&&$('pause').hidden)grab()}
 function showScore(){const s=mode&&mode.scores();$('score').hidden=!s||!game.on;if(s){$('sB').textContent=s[0];$('sR').textContent=s[1]}}
 /** Ends a round. o: {win, title, value, lines, scores, settle} */
@@ -197,7 +210,7 @@ function render(dt){
   if(feedT>0&&(feedT-=dt)<=0)$('feed').hidden=true;for(const f of g.floats)f.k+=dt;g.floats=g.floats.filter(f=>f.k<1.6);if(g.shout&&(g.shout.k+=dt)>2.6)g.shout=null;
   if(snaps.length){const w=views[0],k0=w.cam,md=w.mode,m=w.p.model;w.cam=new T.PerspectiveCamera(34,1,1,60000);g.nose(w.p,w.cam);w.mode='chase';m.g.visible=false;const bl=w.blur;w.blur=0;draw(0);w.blur=bl;m.g.visible=!w.p.dead;const c=document.createElement('canvas');c.width=400;c.height=225;const G=$('gl'),k=Math.max(400/G.width,225/G.height);c.getContext('2d').drawImage(G,200-G.width*k/2,112-G.height*k/2,G.width*k,G.height*k);const u=c.toDataURL('image/jpeg',.82);for(const f of snaps)f(u);snaps=[];w.cam=k0;w.mode=md}draw(dt);hud.begin();if(game.on){showScore();const R=rects();views.forEach((w,i)=>drawHud(w,R[i],game,g,mode));if(views.length>1)hud.split(R[1])}}
 let snaps=[];let judged=false,seenF=0,lateF=0;let slowmo=0;let prev=0,slow=0,frames=0,warned=false;
-function tick(dt){if(!scene)return;if(slowmo>0){slowmo-=dt;if(game.how==='solo'&&!calm)dt*=lerp(1,.32,smooth(0,.25,slowmo))}const n=Math.max(1,Math.ceil(dt*90));if(!game.paused)for(let i=0;i<n;i++)step(dt/n)}
+function tick(dt){if(!scene)return;if(slowmo>0){slowmo-=dt;if(game.how==='solo'&&!calm)dt*=lerp(1,.32,smooth(0,.25,slowmo))}const n=Math.max(1,Math.ceil(dt*90));if(!game.paused&&!(askUntil&&game.how==='solo'&&ever))for(let i=0;i<n;i++)step(dt/n)}
 function frame(t){requestAnimationFrame(frame);const real=clamp((t-prev)/1000||0,0,.25);prev=t;const dt=Math.min(real,.1);tick(dt);render(dt);
   // first visit: if the hangar already crawls on High, Medium is the better start
   if(!judged&&!game.on&&!document.hidden&&document.hasFocus()){seenF++;if(seenF>90)lateF+=real;if(seenF===210){judged=true;if(lateF/120>.034&&quality>1&&store.get('rr-quality')===null&&store.get('rr-fell')!=='1'){store.set('rr-fell','1');store.set('rr-quality','1');location.reload()}}}
@@ -207,10 +220,10 @@ setInterval(()=>{ // keep flying online while the window is hidden or covered an
 
 /* ───────── start up ───────── */
 initNet({start:()=>start('online'),toMenu,say:g.say,reset:resetMatch,damage,lost,over:()=>game.over,mode:()=>mode,planes:()=>planes,pick,known:t=>!!PLANES[t],retype(p,ty,pa){putModel(p);p.type=ty;p.spec=PLANES[ty];p.paint=PAINTS[pa]?pa:'standard';p.model=getModel(ty,p.team,false,p.paint)}});
-initInput({on:()=>game.on,blocked:()=>!$('pause').hidden||!$('end').hidden,mouseView,unlocked:()=>noLock,grab,action,mute:()=>mute(),escape:()=>{if(!$('end').hidden)toMenu();else pause($('pause').hidden)}});
+initInput({on:()=>game.on,blocked:()=>!$('pause').hidden||!$('end').hidden,mouseView,unlocked:()=>noLock,grab,action,mute:()=>mute(),escape:()=>{if(performance.now()-lostAt<400)return;if(!$('end').hidden)toMenu();else if($('pause').hidden)pause(true);else resume()}});
 const mute=()=>{$('bMute').textContent=sound.toggle()?'Sound on':'Sound off'};
 initMenu({pick,quality,opt,sound,fly(how){if(!scene)return;if(how==='online'){if(joinCode()){history.replaceState(null,'',location.pathname+location.search);$('bJoin').hidden=true}store.set('rr-mode',pick.mode);connect(true)}else start(how)},hangar(){if(scene&&!game.on)hangar()},schemes:()=>views.forEach(setScheme)});
-$('bJoin').onclick=()=>{if(scene)connect(false)};$('bMenu').onclick=()=>pause($('pause').hidden);$('bResume').onclick=()=>pause(false);$('bRestart').onclick=()=>{$('pause').hidden=true;game.paused=false;if(game.how==='online')resetMatch(net.m+1);else start(game.how)};$('bQuit').onclick=$('bLeave').onclick=toMenu;$('bMute').onclick=e=>{mute();e.target.blur()};
+$('bJoin').onclick=()=>{if(scene)connect(false)};$('bMenu').onclick=()=>$('pause').hidden?pause(true):resume();$('bResume').onclick=resume;$('bRestart').onclick=()=>{$('pause').hidden=true;game.paused=false;if(game.how==='online')resetMatch(net.m+1);else start(game.how)};$('bQuit').onclick=$('bLeave').onclick=toMenu;$('bMute').onclick=e=>{mute();e.target.blur()};
 $('bAgain').onclick=()=>{if(game.how==='online')resetMatch(net.m+1);else start(game.how)};$('bNext').onclick=()=>{const V=Object.keys(COURSES);pick.variant=V[(V.indexOf(pick.variant)+1)%V.length];start(game.how)};
 $('bCopy').onclick=async e=>{const b=e.target,l=$('link');l.select();try{await navigator.clipboard.writeText(l.value);b.textContent='Copied'}catch{b.textContent='Press Ctrl+C';return}b.blur();setTimeout(()=>b.textContent='Copy link',2000)};
 $('bJoin').hidden=!joinCode();addEventListener('hashchange',()=>{if(!game.on)$('bJoin').hidden=!joinCode()});

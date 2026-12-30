@@ -125,7 +125,7 @@ export function buildSea(scene,tex,tD){
         float shd=rrShade(w)*dv.g,depth=max(34.-dv.r*36.,0.),shore=exp(-depth*.35);
         vec2 n=wn(p/7.3+vec2(-t*.09,t*.07))*.24*exp(-L/110.)+wn(p/23.+vec2(t*.055,t*.031))*.30*exp(-L/420.)+wn(p/97.-vec2(t*.017,-t*.022))*.36*exp(-L/2600.)+wn(p/431.+vec2(t*.006,t*.004))*.30*exp(-L/9000.)+wn(p/2100.-vec2(t*.0012))*.13;
         n*=mix(1.,.5,shore)*${storm.toFixed(1)};float chop=mix(.24,.66,smoothstep(0.,1.,1.-abs(v.y)));vec3 N=normalize(vec3(n.x*chop,1.,n.y*chop));
-        float c=max(dot(N,-v),0.02);float F=.02+.98*pow(1.-c,5.)*mix(1.,.72,smoothstep(200.,4000.,L));
+        float c=clamp(dot(N,-v),.02,1.);float F=.02+.98*pow(1.-c,5.)*mix(1.,.72,smoothstep(200.,4000.,L));
         vec3 r=reflect(v,N);r.y=abs(r.y);vec3 sky=rrSky(r);
         if(ref>.5){vec2 q=gl_FragCoord.xy/res;q+=n*vec2(.045,.09)*mix(1.,.35,smoothstep(300.,4000.,L));vec4 R=texture2D(tRef,vec2(1.-q.x,q.y));sky=mix(sky,R.rgb,R.a);}
         vec3 body=mix(${v3(A.sea)},${v3(A.shallow)},exp(-depth*.16));body*=.5+.65*max(dot(N,rrSun),0.)*mix(.5,1.,shd)+.2*shd;

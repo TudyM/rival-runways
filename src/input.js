@@ -8,12 +8,14 @@ const k=(...c)=>c.some(x=>keys.has(x))?1:0,qx=new Q(),X=new V3(1,0,0),Y=new V3(0
 export const ACTIONS={
   mouse:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},keys:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},blue:{KeyF:'flaps',KeyG:'gear',KeyR:'engine',KeyV:'view',KeyX:'special'},
   red:{KeyO:'flaps',KeyL:'gear',KeyP:'engine',Semicolon:'view',KeyN:'special'}};
+/* Without mouse capture the cursor acts as a stick: the further from the middle, the faster the turn. No screen edge to run into. */
+const loose={on:false,x:0,y:0},soft=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08)**1.4;
 export function read(scheme,p,w,dt){
   const i=p.inp,fl=opt.flip?-1:1;
   if(scheme==='red'){i.aim=null;i.roll=k('ArrowRight')-k('ArrowLeft');i.pitch=(k('ArrowDown')-k('ArrowUp'))*fl;i.yaw=0;i.thr=k('Period')-k('Comma');i.fire=!!k('Enter','NumpadEnter','Slash');i.boost=!!k('ShiftRight');i.brake=!!k('KeyK');w.track=!!k('Quote');return}
   i.boost=!!k('ShiftLeft')||(scheme!=='blue'&&!!k('ShiftRight'));i.brake=!!k('KeyB');w.track=!!k('KeyT');w.free=!!k('KeyC');
   if(scheme==='mouse'){
-    const kx=k('ArrowRight')-k('ArrowLeft'),ky=k('ArrowDown')-k('ArrowUp');if(kx||ky)turnAim(w,kx*900*dt,-ky*700*dt,1);
+    const kx=k('ArrowRight')-k('ArrowLeft'),ky=k('ArrowDown')-k('ArrowUp');if(kx||ky)turnAim(w,kx*900*dt,-ky*700*dt,1);if(loose.on&&!document.pointerLockElement)turnAim(w,soft(loose.x)*1000*dt,soft(loose.y)*800*dt*(opt.flip?-1:1),1);
     i.roll=k('KeyD')-k('KeyA');i.yaw=k('KeyE')-k('KeyQ');i.pitch=0;i.thr=clamp(k('KeyW')-k('KeyS')+w.wheel,-1,1);w.wheel*=Math.exp(-dt*7);if(Math.abs(w.wheel)<.02)w.wheel=0;i.fire=btn.fire||!!k('Space');w.zoomed=btn.zoom;aimOut(w,i,dt);return}
   const a=scheme==='keys';w.zoomed=btn.zoom||!!k('KeyZ');
   if(a&&(touch.on||coarse)){turnAim(w,touch.x*760*dt,touch.y*560*dt*fl,1);i.roll=i.pitch=i.yaw=0;i.thr=clamp(touch.thr+k('KeyE')-k('KeyQ'),-1,1);i.fire=touch.fire||!!k('Space');aimOut(w,i,dt);return}
@@ -30,7 +32,8 @@ export function initInput(api){
   addEventListener('keydown',e=>{if(!api.on())return;if(e.code==='Escape'){e.preventDefault();if(!e.repeat)api.escape();return}if(api.blocked()||e.ctrlKey||e.metaKey||e.altKey)return;if(HELD.has(e.code)&&!(e.target.closest&&e.target.closest('#invite')))e.preventDefault();if(!e.repeat){if(e.code==='KeyM')api.mute();api.action(e.code)}keys.add(e.code)});
   addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();btn.fire=btn.zoom=false});
   const cv=$('hud');
-  addEventListener('mousemove',e=>{const w=api.mouseView();if(w&&(document.pointerLockElement||api.unlocked()))turnAim(w,clamp(e.movementX,-400,400),clamp(e.movementY,-400,400))});
+  addEventListener('mousemove',e=>{const w=api.mouseView();if(w&&document.pointerLockElement)turnAim(w,clamp(e.movementX,-400,400),clamp(e.movementY,-400,400));
+    loose.on=!document.pointerLockElement&&api.unlocked()&&!api.blocked();const R=Math.min(innerWidth,innerHeight)*.42;loose.x=clamp((e.clientX-innerWidth/2)/R,-1,1);loose.y=clamp((e.clientY-innerHeight/2)/R,-1,1)});
   addEventListener('mousedown',e=>{if(!api.on()||api.blocked()||e.target!==cv)return;if(api.mouseView()&&!document.pointerLockElement&&api.grab()&&!api.unlocked())return;if(e.button===0)btn.fire=true;if(e.button===2)btn.zoom=true;if(e.button===1){e.preventDefault();api.action('KeyX')}});
   addEventListener('mouseup',e=>{if(e.button===0)btn.fire=false;if(e.button===2)btn.zoom=false});addEventListener('contextmenu',e=>{if(api.on())e.preventDefault()});
   addEventListener('wheel',e=>{const w=api.on()&&!api.blocked()&&api.mouseView();if(w)w.wheel=clamp(w.wheel-Math.sign(e.deltaY)*1.1,-3,3)},{passive:true});
