@@ -23,7 +23,12 @@ export function read(scheme,p,w,dt){
 /** Move the aim point by mouse pixels. */
 export function turnAim(w,dx,dy,raw){
   if(w.free&&!raw){w.look.x=clamp(w.look.x-dx*.0032,-2.9,2.9);w.look.y=clamp(w.look.y-dy*.0032,-1.2,1.3);return}
-  const s=.00125*(raw?1:opt.sens)*(w.cam.fov/62)*(raw?1:1.15),q=w.aim;q.multiply(qx.setFromAxisAngle(Y,-dx*s)).multiply(qx.setFromAxisAngle(X,-dy*s*(raw?1:opt.flip?-1:1))).normalize()}
+  const s=.00125*(raw?1:opt.sens)*(w.cam.fov/62)*(raw?1:1.15),q=w.aim;
+  if(w.mode==='pit'&&w.head&&!w.p.dead){ // in the cockpit the view tilts with the plane, so the mouse moves along the tilted screen
+    const h=w.head,p=w.p,ry=-dy*s*(raw?1:opt.flip?-1:1);q.premultiply(qx.setFromAxisAngle(u.copy(Y).applyQuaternion(h),-dx*s)).premultiply(qx.setFromAxisAngle(r.copy(X).applyQuaternion(h),ry)).normalize();
+    f.set(0,0,-1).applyQuaternion(q);const an=f.angleTo(p.f);if(an>1.9)q.premultiply(qx.setFromAxisAngle(r.crossVectors(f,p.f).normalize(),an-1.9)).normalize(); // as far as a neck turns
+    return}
+  q.multiply(qx.setFromAxisAngle(Y,-dx*s)).multiply(qx.setFromAxisAngle(X,-dy*s*(raw?1:opt.flip?-1:1))).normalize()}
 function aimOut(w,i,dt){ // hand the direction to the pilot, and slowly bring the view level again
   const q=w.aim;f.copy(Z).negate().applyQuaternion(q);r.copy(X).applyQuaternion(q);u.copy(Y).applyQuaternion(q);const m=Math.hypot(r.y,u.y);if(m>.25)q.multiply(qx.setFromAxisAngle(Z,-Math.atan2(r.y,u.y)*ease(1.5*Math.min(m*1.4,1),dt))).normalize();
   i.aim=w.aimDir.copy(f)}

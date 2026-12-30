@@ -187,13 +187,15 @@ function camera(w,dt){
   const z=w.zoomed?1:0,sp=clamp((p.V-55)/150),fv=lerp(w.mode==='pit'?72:lerp(58,80,Math.pow(sp,.8))+near*5+(p.boost?4:0)-w.kick*5,24,z);w.fov+=(fv-w.fov)*ease(z?12:5,dt);c.fov=w.fov;w.blur=p.dead||z?0:clamp(sp*.75+near*.55+(p.boost?.15:0),0,1.3);
   if(p.dead){w.blur=0;w.d.lerp(a.set(Math.sin(time*.25),-.22,Math.cos(time*.25)),ease(1.2,dt)).normalize();eye.copy(p.pos).addScaledVector(w.d,-46);eye.y=Math.max(eye.y,floorAt(eye.x,eye.z)+4);c.position.lerp(eye,ease(3.5,dt));c.up.set(0,1,0);c.lookAt(p.pos);w.first=true;return}
   const e=p.target,trackT=w.track&&(e&&e['seen'+p.team]?e.pos:(mode&&mode.marks(p)[0]||{}).pos),track=!!trackT;
-  if(p.jump||w.first){w.d.copy(p.f);w.u.copy(UP);if(p.jump&&w.scheme==='mouse')resetAim(w);p.jump=w.first=false;w.V0=p.V}
+  if(p.jump||w.first){w.d.copy(p.f);w.u.copy(UP);w.pd=null;if(p.jump&&w.scheme==='mouse')resetAim(w);p.jump=w.first=false;w.V0=p.V}
   if(!w.free){w.look.x*=1-ease(8,dt);w.look.y*=1-ease(8,dt)}
   if(p.inp.aim){dir.set(0,0,-1).applyQuaternion(w.aim);up.set(0,1,0).applyQuaternion(w.aim)}else{dir.copy(p.f);up.copy(p.u).multiplyScalar(.55).add(a.set(0,.45,0)).normalize()}
   if(track){dir.copy(trackT).sub(p.pos).normalize();up.set(0,1,0)}const buz=calm?0:Math.max(p.shake,near*.35,sp>.85?(sp-.85)*1.6:0);
   if(w.mode==='pit'){
     const E=p.spec.look.eye;eye.set(0,E[0],E[1]).multiplyScalar(p.spec.scale).applyQuaternion(p.q).add(p.pos);if(!p.inp.aim&&!track)dir.copy(p.f).addScaledVector(p.u,-.05).normalize();
-    const an=dir.angleTo(p.f);if(an>2.3)dir.lerp(p.f,1-2.3/an).normalize();mtx.lookAt(b.set(0,0,0),dir,p.u);q0.setFromRotationMatrix(mtx);w.pq=w.pq||q0.clone();w.pq.slerp(q0,ease(track?9:22,dt));c.quaternion.copy(w.pq);
+    const an=dir.angleTo(p.f);if(an>2.3)dir.lerp(p.f,1-2.3/an).normalize();
+    // the head turns from the nose to the aim and rides with the airframe: no lag against the cockpit, and no flip when looking straight up
+    w.pr=track?9:(w.pr||60)+(60-(w.pr||60))*ease(4,dt);w.pd=w.pd||dir.clone();if(w.pd.dot(dir)<-.9)w.pd.copy(dir);w.pd.lerp(dir,ease(w.pr,dt)).normalize();w.head=w.head||new Q();w.head.setFromUnitVectors(p.f,w.pd).multiply(p.q);c.quaternion.copy(w.head);
     if(w.look.x||w.look.y)c.quaternion.multiply(q0.setFromAxisAngle(UP,w.look.x)).multiply(q0.setFromAxisAngle(a.set(1,0,0),w.look.y));c.position.copy(eye).add(jit(buz*.012)).addScaledVector(p.u,-clamp((p.g-1)*.006,-.03,.05)).addScaledVector(p.f,-clamp(w.acc*.004,-.06,.05));return}
   w.d.lerp(dir,ease(p.inp.aim?16:6,dt)).normalize();w.u.lerp(up,ease(p.inp.aim?12:5,dt));w.u.addScaledVector(w.d,-w.u.dot(w.d)).normalize();
   if(w.look.x||w.look.y){dir.copy(w.d).applyAxisAngle(w.u,w.look.x);a.crossVectors(dir,w.u).normalize();dir.applyAxisAngle(a,w.look.y)}else dir.copy(w.d);
@@ -250,5 +252,5 @@ async function boot(){
   $('loadT').textContent='Rolling out the aircraft…';await new Promise(r=>setTimeout(r,20));const parked=[['kestrel','rhino','sparrow'],['javelin','sparrow','kestrel']];for(const t of[0,1])makeBase(s,tex,t,i=>makeModel(parked[t][i],t));
   town=buildScenery(s);fx=new Effects(s,tex,sound);guns=new Guns(s,fx,sound);streaks=new Streaks(s);weather=fx.weather=new Weather(s,renderer,sound,quality);sound.wet=weather.storm;hud.init(tex);pitScene=new T.Scene();pitScene.environment=s.environment;pitScene.environmentIntensity=A.env*.8;pitScene.fog=s.fog;pitSun=new T.DirectionalLight(sun.color,A.power);pitSun.castShadow=true;pitSun.shadow.mapSize.setScalar(1024);Object.assign(pitSun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:5,far:60});pitSun.shadow.normalBias=.01;pitSun.shadow.bias=-.0006;pitSun.layers.enableAll();pitScene.add(pitSun,pitSun.target);
   scene=s;pipe=new Pipeline(renderer,quality,tex);toMenu();render(.016);$('load').hidden=true;$('modes').hidden=false;requestAnimationFrame(t=>{prev=t;requestAnimationFrame(frame)});window.rivalRunways.ready=true}
-window.rivalRunways={bridge,RULES,game,g,net,opt,pick,tick,step,render,start,toMenu,turnAim,ground,keys,kill,MODES,get mode(){return mode},get planes(){return planes},get views(){return views},get scale(){return scale},get fx(){return fx},get info(){return renderer.info},get pipe(){return pipe}};
+window.rivalRunways={bridge,camera,RULES,game,g,net,opt,pick,tick,step,render,start,toMenu,turnAim,ground,keys,kill,MODES,get mode(){return mode},get planes(){return planes},get views(){return views},get scale(){return scale},get fx(){return fx},get info(){return renderer.info},get pipe(){return pipe}};
 boot()

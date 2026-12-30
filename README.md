@@ -22,7 +22,7 @@ A 3D flying game for one or two, in the browser: six fighters, 28 game modes, tw
 |---|---|
 | Dogfight | From your runway to theirs, first to five |
 | Air duel | Head-on in the air, no runways |
-| Island capture | Hold five islands for points |
+| Island capture | Stay inside a ring for 4 seconds to raise your flag. Every island you hold earns points |
 | Keep the crown | Wear it to score, get hit and lose it |
 | Rocket duel | No guns: lock on, fire, save your flares |
 | Tag | Whoever is it wants to give it away |
