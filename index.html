@@ -6,7 +6,7 @@
 <meta name="description" content="A 3D dogfight game for two: six fighters, twenty-eight game modes, from dogfights and gate races to bomber raids and carrier landings. Alone, split screen or online.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <link rel="icon" href="icon.svg">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js"}}</script>
 </head>
@@ -53,10 +53,10 @@
 <div id="bar" hidden><button id="bMute">Sound on</button><button id="bMenu">Pause</button></div>
 <div id="invite" hidden><b>Send this link to your friend</b><div><input id="link" readonly aria-label="Invite link"><button id="bCopy">Copy link</button></div><small>Press Esc to free the mouse</small></div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="tFire">Fire</button><button id="tX">Special</button><button id="tUp">Faster</button><button id="tDn">Slower</button></div>
-<div id="pause" class="over" hidden><h2 id="pauseT">Paused</h2><div><button id="bResume">Keep flying</button><button id="bRestart">Start over</button><button id="bLeave">Leave</button></div></div>
+<div id="pause" class="over" hidden><h2 id="pauseT">Paused</h2><div id="swap"><label>Game<select id="wMode"></select></label><label id="wVarL">Course<select id="wVar"></select></label><label>Plane<select id="wPlane"></select></label><button id="wGo">Switch</button></div><div><button id="bResume">Keep flying</button><button id="bRestart">Start over</button><button id="bLeave">Leave</button></div></div>
 <div id="end" class="over" hidden><h2 id="endT"></h2><div id="endL"></div><div id="endS" hidden></div><p id="endM"><i class="dots"></i><span id="endMT"></span></p><div><button id="bAgain">Play again</button><button id="bNext">Next course</button><button id="bQuit">Menu</button></div></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script type="module" src="src/main.js?v=9"></script>
+<script type="module" src="src/main.js?v=10"></script>
 </body>
 </html>

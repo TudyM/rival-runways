@@ -7,7 +7,7 @@ A 3D flying game for one or two, in the browser: six fighters, 28 game modes, tw
 ## Ways to play
 
 - **Alone**: every mode, with bronze, silver and gold medals. Medal points raise your rank and unlock paint jobs
-- **Online**: pick a versus mode, press Online, send your friend the link. The browsers connect directly, no accounts
+- **Online**: pick a versus mode, press Online, send your friend the link. The browsers connect directly, no accounts. Either of you can switch game or plane from the pause or end screen, without a new link
 - **Split screen**: two players on one computer. Blue uses the mouse or the left of the keyboard, Red the right
 
 ## Modes

@@ -98,6 +98,12 @@ summary{cursor:pointer;font-weight:700;padding:12px 0 8px}
 #endM[data-m="3"] .dots{background:#ffc53a;border-color:#ffe7a6;opacity:1}
 .over div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .over button{background:var(--foam);color:var(--ink);font-weight:700;min-height:48px;padding:8px 24px;border-radius:4px}
+.over #swap{align-items:end;background:#0c1c24cc;padding:14px 16px;border-radius:6px;gap:12px}
+#swap label{display:grid;gap:4px;text-align:left;font-size:15px}
+#swap label[hidden]{display:none}
+#swap select{height:48px;min-width:150px;max-width:78vw;padding:0 10px;background:#ffffff1f;border:1px solid #ffffff40;border-radius:4px;font-size:16px}
+#swap option,#swap optgroup{background:#14262e;color:var(--foam)}
+#swap button:disabled{opacity:.4;cursor:default}
 .over button:first-child{background:var(--red);color:#fff}
 #touch{position:fixed;inset:0;pointer-events:none;touch-action:none}
 #touch>*{position:absolute;pointer-events:auto;touch-action:none;background:#0c1c2473;border:2px solid #fff8ec99;color:#fff}
